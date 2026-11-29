@@ -2327,7 +2327,7 @@
         (CLOUD ? '<div class="sub" style="color:#cfe3d6;margin-top:6px">' + esc(S.me.name) + ' · ' + ROLES[S.adminRole] + '</div></div>' :
         '<div class="sub" style="color:#cfe3d6;margin:8px 0 6px">시안: 어떤 역할로 볼까요?</div><div class="chips" id="rolePick">' +
         Object.keys(ROLES).map(function (k) { return '<button class="chip' + (S.adminRole === k ? ' on' : '') + '" data-role="' + k + '">' + ROLES[k] + '</button>'; }).join('') + '</div></div>') +
-      '<div class="card list" style="padding:2px 16px">' + ADMIN_MENUS.map(function (m) {
+      '<div class="card list" style="padding:2px 16px">' + ADMIN_MENUS.filter(function (m) { return m[4].length; }).map(function (m) {   // 아무도 못 쓰는 메뉴(준비 중)는 아예 안 보임
         var ok = m[4].indexOf(S.adminRole) >= 0, n = counts[m[0]];
         return ok ? '<a href="#/admin/' + m[0] + '"><span class="ico">' + m[1] + '</span><span style="flex:1"><b style="display:block">' + m[2] + (n ? ' <span class="badge-inline">' + n + '</span>' : '') + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + m[3] + '</span></span></a>'
           : '<div class="it locked"><span class="ico">🔒</span><span style="flex:1"><b style="display:block">' + m[2] + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + ROLES[S.adminRole] + '은(는) 쓸 수 없어요</span></span></div>';
