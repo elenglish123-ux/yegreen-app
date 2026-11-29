@@ -58,6 +58,10 @@
         signUp: function (e, p) { return auth.createUserWithEmailAndPassword(e, p).then(function (c) { return c.user.uid; }); },
         signIn: function (e, p) { return auth.signInWithEmailAndPassword(e, p).then(function (c) { return c.user.uid; }); },
         signOut: function () { return auth.signOut(); },
+        changePassword: function (oldP, newP) {   // 지금 비밀번호 확인 → 새 비밀번호 (2026-11-29)
+          var u = auth.currentUser; if (!u) return Promise.reject({ code: 'auth/requires-recent-login' });
+          return u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldP)).then(function () { return u.updatePassword(newP); });
+        },
         set: function (c, id, d, merge) { return db.collection(c).doc(id).set(d, merge ? { merge: true } : {}); },
         add: function (c, d) { return db.collection(c).add(d).then(function (r) { return r.id; }); },
         update: function (c, id, d) { return db.collection(c).doc(id).update(d); },
@@ -141,6 +145,11 @@
         },
         signIn: function (e, p) { return cl.auth.signInWithPassword({ email: e, password: p }).then(authFail).then(function (d) { return d.user.id; }); },
         signOut: function () { return cl.auth.signOut(); },
+        changePassword: function (oldP, newP) {   // 지금 비밀번호로 한 번 더 로그인해 확인한 뒤 바꿈 (2026-11-29)
+          return cl.auth.getUser().then(authFail).then(function (d) {
+            return cl.auth.signInWithPassword({ email: d.user.email, password: oldP }).then(authFail);
+          }).then(function () { return cl.auth.updateUser({ password: newP }).then(authFail); });
+        },
         set: function (c, id, d, merge) { return write('set', c, id, d, merge); },
         add: function (c, d) { return write('add', c, null, d); },
         update: function (c, id, d) { return write('update', c, id, d); },
@@ -204,6 +213,11 @@
       signIn: function (e, p) {
         var u = users()[e]; if (!u || u.pw !== p) return err('auth/invalid-credential');
         sessionStorage.setItem('yg-mock-uid', u.uid); setTimeout(function () { authCb && authCb(u.uid); }, 0); return Promise.resolve(u.uid);
+      },
+      changePassword: function (oldP, newP) {
+        var u = users(), id = sessionStorage.getItem('yg-mock-uid'), e = Object.keys(u).filter(function (k) { return u[k].uid === id; })[0];
+        if (!e || u[e].pw !== oldP) return err('auth/invalid-credential');
+        u[e].pw = newP; localStorage.setItem(AUK, JSON.stringify(u)); return Promise.resolve();
       },
       signOut: function () { sessionStorage.removeItem('yg-mock-uid'); setTimeout(function () { authCb && authCb(null); }, 0); return Promise.resolve(); },
       set: function (c, id, d, merge) { var db = read(); db[c] = db[c] || {}; db[c][id] = merge ? apply(db[c][id], d) : apply({}, d); write(db); return Promise.resolve(); },
@@ -374,13 +388,14 @@
   };
   YG.login = function (phone, pin) { return A.signIn(emailOf(phone), pwOf(pin)); };
   YG.logout = function () { return A.signOut(); };
+  YG.changePin = function (oldPin, newPin) { return need() || A.changePassword(pwOf(oldPin), pwOf(newPin)); };
   YG.authMessage = function (e) {
     var c = A && A.authError(e) || '';
     if (/email-already-in-use|user_already_exists|already registered/i.test(c)) return '이미 가입한 번호예요. 「로그인」을 눌러 주세요.';
     if (/invalid-credential|wrong-password|user-not-found|invalid-login|invalid_credentials|Invalid login/i.test(c)) return '휴대폰 번호나 비밀번호가 맞지 않아요.';
     if (/too-many-requests|rate_limit|rate limit/i.test(c)) return '너무 여러 번 시도했어요. 잠시 뒤에 다시 해 주세요.';
     if (/network|Failed to fetch/i.test(c)) return '인터넷 연결을 확인해 주세요.';
-    if (/weak-password|weak_password/i.test(c)) return '비밀번호는 숫자 6자리로 정해 주세요.';
+    if (/weak-password|weak_password/i.test(c)) return '비밀번호는 숫자 4자리로 정해 주세요.';
     if (/email-confirm-on/.test(c)) return '서버 설정이 아직 덜 됐어요. 교회 담당자에게 알려 주세요. (메일 확인 끄기)';
     return '잠시 문제가 생겼어요. 다시 해 주세요. (' + (c || (e && e.message) || '알 수 없음') + ')';
   };

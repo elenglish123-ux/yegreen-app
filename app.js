@@ -683,17 +683,17 @@
         '<button class="btn" data-approve>시안: 바로 승인하기</button><button class="btn ghost" data-logout>처음부터 다시</button>';
     }
     return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">가입하면 ' + APPROVER + '이 확인한 뒤 열려요</div></div>' +
-      '<div id="loginBtns" style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-login>휴대폰 번호로 시작하기</button><p class="sub" style="text-align:center">휴대폰 번호와 숫자 6자리 비밀번호로 가입해요</p></div>' +
+      '<div id="loginBtns" style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-login>휴대폰 번호로 시작하기</button><p class="sub" style="text-align:center">휴대폰 번호와 숫자 4자리 비밀번호로 가입해요</p></div>' +
       '<form id="joinForm" class="card" style="display:none;flex-direction:column;gap:12px">' +
         '<div class="h2">처음 한 번만 입력해요</div>' +
         '<label class="field"><span>이름</span><input name="name" maxlength="12" required placeholder="예: 홍길동"></label>' +
         '<label class="field"><span>휴대폰 번호</span><input name="phone" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></label>' +
-        '<label class="field"><span>비밀번호 정하기 (숫자 6자리)</span><input name="pin" type="password" inputmode="numeric" maxlength="6" placeholder="시안에서는 아무 숫자나 괜찮아요"></label>' +
+        '<label class="field"><span>비밀번호 정하기 (숫자 4자리)</span><input name="pin" type="password" inputmode="numeric" maxlength="4" placeholder="시안에서는 아무 숫자나 괜찮아요"></label>' +
         '<label class="check"><input type="checkbox" required>개인정보 수집·이용 동의 (필수)</label>' +
         '<label class="check"><input type="checkbox" required>민감정보(신앙) 처리 동의 (필수)</label>' +
         '<button class="btn">승인 요청하기</button></form>';
   }
-  // ----- 서버 모드 가입·로그인: 휴대폰 번호 + 숫자 6자리, 간사님 승인 뒤 열림 -----
+  // ----- 서버 모드 가입·로그인: 휴대폰 번호 + 숫자 4자리(2026-11-29부터, 예전 6자리 계정도 로그인됨), 간사님 승인 뒤 열림 -----
   var gateMode = 'login';
   function cloudGate() {
     renderTop({ brand: true });
@@ -709,13 +709,13 @@
     }
     var join = gateMode === 'join';
     var phone = '<label class="field"><span>휴대폰 번호</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="010-0000-0000"></label>';
-    var pin = '<label class="field"><span>' + (join ? '비밀번호 정하기 (숫자 6자리)' : '비밀번호 (숫자 6자리)') + '</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="' + (join ? 'new-password' : 'current-password') + '" required></label>';
+    var pin = '<label class="field"><span>' + (join ? '비밀번호 정하기 (숫자 4자리)' : '비밀번호 (숫자 4자리)') + '</span><input name="pin" type="password" inputmode="numeric" pattern="' + (join ? '[0-9]{4}' : '[0-9]{4}|[0-9]{6}') + '" maxlength="' + (join ? 4 : 6) + '" autocomplete="' + (join ? 'new-password' : 'current-password') + '" required></label>';
     return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">처음이면 가입하고, ' + APPROVER + '이 확인하면 열려요</div></div>' +
       '<div class="seg"><a href="#" data-gm="login"' + (join ? '' : ' class="on"') + '>로그인</a><a href="#" data-gm="join"' + (join ? ' class="on"' : '') + '>처음이에요 (가입)</a></div>' +
       '<form id="authForm" class="card" style="display:flex;flex-direction:column;gap:12px" novalidate>' +
         (join ? '<label class="field"><span>이름</span><input name="name" maxlength="12" required autocomplete="name" placeholder="예: 홍길동"></label>' : '') +
         phone + pin +
-        (join ? '<label class="field"><span>비밀번호 한 번 더</span><input name="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>' +
+        (join ? '<label class="field"><span>비밀번호 한 번 더</span><input name="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" required></label>' +
           '<details class="sub"><summary style="cursor:pointer">개인정보는 이렇게 써요</summary><p style="margin-top:6px">이름·휴대폰 번호·목장은 교인 확인과 앱 이용에만 써요. 나눔에 쓴 기도제목 같은 신앙 정보는 고른 범위(목사님께만·우리 목장·교회 전체)에만 보여요. 「나만 보기」 기도와 감사 기도는 서버에 올라가지 않아요. 교회를 떠나면 정보를 지워요.</p></details>' +
           '<label class="check"><input type="checkbox" name="a1" required>개인정보 수집·이용 동의 (필수)</label>' +
           '<label class="check"><input type="checkbox" name="a2" required>민감정보(신앙) 처리 동의 (필수)</label>' : '') +
@@ -735,9 +735,9 @@
       function say(t) { msg.textContent = t; }
       if (join && !f.name.value.trim()) return say('이름을 적어 주세요.');
       if (!/^01\d{8,9}$/.test(phone)) return say('휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)');
-      if (!/^\d{6}$/.test(pin)) return say('비밀번호는 숫자 6자리예요.');
+      if (join ? !/^\d{4}$/.test(pin) : !/^(\d{4}|\d{6})$/.test(pin)) return say('비밀번호는 숫자 4자리예요.');
       if (join && pin !== f.pin2.value.trim()) return say('비밀번호 두 칸이 서로 달라요.');
-      if (join && /^(\d)\1{5}$|^123456$|^654321$/.test(pin)) return say('너무 쉬운 비밀번호예요. 다른 숫자로 정해 주세요.');
+      if (join && /^(\d)\1{3}$|^1234$|^4321$|^0000$/.test(pin)) return say('너무 쉬운 비밀번호예요. 다른 숫자로 정해 주세요.');
       if (join && (!f.a1.checked || !f.a2.checked)) return say('필수 동의에 체크해 주세요.');
       btn.disabled = true; say('');
       var p = join ? YG.join({ name: f.name.value.trim(), phone: phone, pin: pin })   /* 목장은 가입 때 묻지 않고 교회가 정해 줌 (나연 2026-11-25) */ : YG.login(phone, pin);
@@ -2088,6 +2088,7 @@
         '<a href="#/visit"><span class="ico">📍</span>오시는 길 · 헌금 안내</a></div>' +
       '<div class="card list" style="padding:2px 16px">' +
         '<a href="#/alerts"><span class="ico">🔔</span>알림함 · 알림 설정</a>' +
+        (CLOUD ? '<a href="#/pin"><span class="ico">🔑</span>비밀번호 바꾸기</a>' : '') +
         '<button data-big><span class="ico">🔠</span>큰 글씨로 보기<span class="tg right' + (S.big ? ' on' : '') + '"></span></button>' +
         (CLOUD ? '' : '<button data-admin><span class="ico" style="background:var(--yellow)">🛠</span>운영자 메뉴 보기 (시안)<span class="tg right' + (S.admin ? ' on' : '') + '"></span></button>') +
         (S.admin ? '<a href="#/admin"><span class="ico" style="background:var(--yellow)">🛠</span>관리자 화면' + (adminTodo() ? ' <span class="badge-inline">' + adminTodo() + '</span>' : '') + '</a>' : '') + '</div>' +
@@ -2221,6 +2222,32 @@
     if (r) r.onclick = function () { S.newcomer = null; save(); route(); };
   }
 
+  // 비밀번호(숫자 4자리) 바꾸기: 지금 비밀번호 확인 → 새 비밀번호 두 번 (2026-11-29)
+  function pinPage() {
+    renderTop({ back: '더보기', white: true });
+    if (!CLOUD) return '<p class="empty">시안에서는 비밀번호가 없어요. 실제 앱에서 바꿀 수 있어요.</p>';
+    var box = function (n, t, ac) { return '<label class="field"><span>' + t + '</span><input name="' + n + '" type="password" inputmode="numeric" maxlength="' + (n === 'old' ? 6 : 4) + '" pattern="' + (n === 'old' ? '[0-9]{4}|[0-9]{6}' : '[0-9]{4}') + '" autocomplete="' + ac + '" required></label>'; };
+    return '<form class="card" id="pinForm" style="display:flex;flex-direction:column;gap:12px"><b>🔑 비밀번호 바꾸기</b>' +
+      box('old', '지금 비밀번호', 'current-password') + box('n1', '새 비밀번호 (숫자 4자리)', 'new-password') + box('n2', '새 비밀번호 한 번 더', 'new-password') +
+      '<p class="sub" id="pinMsg" style="color:var(--red,#c0392b);min-height:1em"></p><button class="btn">바꾸기</button>' +
+      '<p class="sub" style="font-size:.8rem">휴대폰을 바꾸거나 다시 로그인할 때 이 비밀번호를 써요. 잊으셨으면 ' + esc(APPROVER || '간사님') + '께 말씀해 주세요.</p></form>';
+  }
+  function bindPin() {
+    var f = $('#pinForm'); if (!f) return;
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var msg = $('#pinMsg'), o = f.old.value.trim(), a = f.n1.value.trim(), b = f.n2.value.trim();
+      function say(x) { msg.textContent = x; }
+      if (!/^(\d{4}|\d{6})$/.test(o)) return say('지금 비밀번호를 확인해 주세요.');
+      if (!/^\d{4}$/.test(a)) return say('새 비밀번호는 숫자 4자리예요.');
+      if (a !== b) return say('새 비밀번호 두 칸이 서로 달라요.');
+      if (/^(\d)\1{3}$|^1234$|^4321$/.test(a)) return say('너무 쉬운 비밀번호예요. 다른 숫자로 정해 주세요.');
+      if (a === o) return say('지금 비밀번호와 다른 숫자로 정해 주세요.');
+      var btn = f.querySelector('.btn'); btn.disabled = true; say('');
+      YG.changePin(o, a).then(function () { toast('비밀번호를 바꿨어요 🔑'); location.hash = '#/more'; },
+        function (er) { btn.disabled = false; say(/invalid|credential|login/i.test(String(er && (er.code || er.message))) ? '지금 비밀번호가 맞지 않아요.' : YG.authMessage(er)); });
+    };
+  }
   // 알림함·설정
   function alerts() {
     renderTop({ back: '뒤로', white: true });
@@ -2679,6 +2706,7 @@
       case 'mission': tab = 4; html = mission(); break;
       case 'visit': tab = 4; html = visit(); break;
       case 'newcomer': tab = 4; html = newcomer(); after = bindNewcomer; break;
+      case 'pin': tab = -1; html = pinPage(); after = bindPin; break;   // 비밀번호 바꾸기 (2026-11-29)
       case 'alerts': tab = -1; html = alerts(); after = bindAlerts; break;
       case 'admin': tab = 4; html = adminRoute(p[1]); after = bindAdminAll; break;
       default: location.hash = '#/'; return;
