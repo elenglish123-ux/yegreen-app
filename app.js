@@ -2398,8 +2398,9 @@
     if (!S.me || !S.me.approved) return '';
     var until = new Date(); until.setDate(until.getDate() - 21);
     var list = familyList().filter(function (f) { return !f.date || f.date >= dayKey(until); }).slice(0, 3);
-    if (!list.length) return '';
-    return '<div class="card home-family"><div class="sec-title" style="margin:0 0 4px"><b>🤝 교우 동정</b><a href="#/news?tab=family">전체</a></div>' + list.map(familyRow).join('') + '</div>';
+    // 소식이 없어도 칸은 늘 보이게 (베타 동안 없어진 줄 알지 않게, 나연 2026-11-29)
+    return '<div class="card home-family"><div class="sec-title" style="margin:0 0 4px"><b>🤝 교우 동정</b><a href="#/news?tab=family">전체</a></div>' +
+      (list.length ? list.map(familyRow).join('') : '<p class="sub" style="margin:4px 0 2px">최근 3주 동안 올라온 소식이 없어요.' + (isStaffMe() ? ' <a href="#/admin/family" style="color:var(--green);font-weight:700">올리기 ›</a>' : '') + '</p>') + '</div>';
   }
   function familyBody() {   // 소식 › 교우 동정
     var list = familyList();
