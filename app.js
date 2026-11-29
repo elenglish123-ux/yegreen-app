@@ -737,7 +737,7 @@
       if (!/^01\d{8,9}$/.test(phone)) return say('휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)');
       if (join ? !/^\d{4}$/.test(pin) : !/^(\d{4}|\d{6})$/.test(pin)) return say('비밀번호는 숫자 4자리예요.');
       if (join && pin !== f.pin2.value.trim()) return say('비밀번호 두 칸이 서로 달라요.');
-      if (join && /^(\d)\1{3}$|^1234$|^4321$|^0000$/.test(pin)) return say('너무 쉬운 비밀번호예요. 다른 숫자로 정해 주세요.');
+      if (join && /^(\d)\1{3}$|^1234$|^4321$/.test(pin) && f.dataset.easy !== pin) { f.dataset.easy = pin; return say('쉬운 비밀번호예요(같은 숫자·연속 숫자). 그래도 쓰시려면 가입 버튼을 한 번 더 눌러 주세요.'); }
       if (join && (!f.a1.checked || !f.a2.checked)) return say('필수 동의에 체크해 주세요.');
       btn.disabled = true; say('');
       var p = join ? YG.join({ name: f.name.value.trim(), phone: phone, pin: pin })   /* 목장은 가입 때 묻지 않고 교회가 정해 줌 (나연 2026-11-25) */ : YG.login(phone, pin);
@@ -2241,7 +2241,7 @@
       if (!/^(\d{4}|\d{6})$/.test(o)) return say('지금 비밀번호를 확인해 주세요.');
       if (!/^\d{4}$/.test(a)) return say('새 비밀번호는 숫자 4자리예요.');
       if (a !== b) return say('새 비밀번호 두 칸이 서로 달라요.');
-      if (/^(\d)\1{3}$|^1234$|^4321$/.test(a)) return say('너무 쉬운 비밀번호예요. 다른 숫자로 정해 주세요.');
+      if (/^(\d)\1{3}$|^1234$|^4321$/.test(a) && f.dataset.easy !== a) { f.dataset.easy = a; return say('쉬운 비밀번호예요(같은 숫자·연속 숫자). 그래도 쓰시려면 「바꾸기」를 한 번 더 눌러 주세요.'); }   // 막지 않고 한 번 더 누르기 (나연 2026-11-29)
       if (a === o) return say('지금 비밀번호와 다른 숫자로 정해 주세요.');
       var btn = f.querySelector('.btn'); btn.disabled = true; say('');
       YG.changePin(o, a).then(function () { toast('비밀번호를 바꿨어요 🔑'); location.hash = '#/more'; },
