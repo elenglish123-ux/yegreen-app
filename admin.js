@@ -144,7 +144,8 @@
   }
 
   var TEMPLATES = [
-    ['추수감사', 'event', '이번 주일은 추수감사주일이에요', '11월 22일, 감사의 마음으로 함께 예배드려요.', '#/news'],
+    ['공지', 'notice', '교회 공지', '새 공지가 올라왔어요. 확인해 주세요.', '#/news'],
+    ['교우 동정', 'notice', '교우 동정 소식', '성도님들의 기쁜 일과 아픈 일을 함께 나눠요. 기도로 함께해 주세요.', '#/news?tab=family'],   // 추수감사 대신 (나연 2026-12-05)
     ['새 설교', 'sermon', '이번 주 말씀이 올라왔어요', '지난 주일 설교를 다시 들어 보세요.', '#/sermons'],
     ['예배 변경', 'notice', '예배 시간 변경 안내', '변경된 시간을 확인해 주세요.', '#/worship'],
     ['긴급', 'notice', '[긴급] 교회 안내', '내용을 확인해 주세요.', '#/news'],
@@ -157,7 +158,7 @@
           '<label class="f">제목 (30자)<input name="title" maxlength="30" required></label>' +
           '<label class="f">내용 (120자)<textarea name="body" rows="3" maxlength="120" required></textarea></label>' +
           '<div class="row"><label class="f">받는 사람<select name="to">' + (leader ? '<option>우리 목장</option>' : '<option>전체 교인</option>' + S.groups.map(function (g) { return '<option>' + esc(g.name) + '</option>'; }).join('')) + '</select></label>' +
-          '<label class="f">누르면 열 화면<select name="url"><option value="#/news">교회 소식</option><option value="#/sermons">말씀</option><option value="#/worship">예배 안내</option><option value="#/talk">나눔</option><option value="#/talk/prayer?p=vow&c=thanks">감사 기도 챌린지</option><option value="#/news?tab=mission">선교 소식</option></select></label>' +
+          '<label class="f">누르면 열 화면<select name="url"><option value="#/news">교회 소식</option><option value="#/sermons">말씀</option><option value="#/worship">예배 안내</option><option value="#/talk">나눔</option><option value="#/news?tab=family">교우 동정</option><option value="#/news?tab=mission">선교 소식</option></select></label>' +
           '<label class="f">보낼 때<select name="when"><option value="now">지금 바로</option><option value="later">예약 (시안)</option></select></label></div>' +
           '<button class="btn" style="justify-self:start">보내기</button></form></div>' +
       '<div class="grid" style="align-content:start"><div class="card"><h2>휴대폰에 이렇게 보여요</h2><div class="phone"><div class="push"><img src="icon-192.png" alt=""><div><b id="pt">제목</b><p id="pb">내용</p></div></div></div></div>' +
