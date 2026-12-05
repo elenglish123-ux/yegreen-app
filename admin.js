@@ -6,7 +6,7 @@
   var DATA_ROOT = 'https://elenglish123-ux.github.io/yegreen-site/';
   var BULLETINS = window.BULLETINS || [];
   var MEDIA = (window.MEDIA && window.MEDIA.lists) || {};
-  var ROLES = { pastor: '담임목사', admin: '관리자(간사)', leader: '목자' };
+  var ROLES = { pastor: '담임목사', admin: '관리자', leader: '목자' };
   var ROLE_ALL = { pastor: '담임목사', admin: '관리자', leader: '목자', member: '성도' };
   var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기' };
   var MISSIONS = ['인도', '필리핀', '파푸아뉴기니', '일본', '북한', '오픈도어선교회'];
@@ -54,7 +54,7 @@
       var DG = [['기쁨목장', '김은혜', 8, '박하늘'], ['소망목장', '박한결', 7, '서지안'], ['사랑목장', '이다정', 9, '홍새벽'], ['은혜목장', '최선한', 6, '안요셉'], ['믿음목장', '정바울', 8, '고은찬'],
         ['감사목장', '윤미소', 7, '우채원'], ['평강목장', '한지혜', 10, '길도현'], ['온유목장', '오정민', 5, '채온새'], ['빛과소금목장', '서빛나', 6, '감주원'], ['청년목장', '강하준', 12, '류민준']];
       S.groups = DG.map(function (g) { return { name: g[0], leader: g[1], count: g[2] }; });
-      S.people = [{ name: '고용진', role: 'pastor', group: '' }, { name: '정하람', role: 'admin', group: '' }]
+      S.people = [{ name: '고용진', role: 'pastor', group: '' }, { name: '교역자', role: 'admin', group: '' }]
         .concat(DG.map(function (g) { return { name: g[1], role: 'leader', group: g[0] }; }))
         .concat(DG.map(function (g) { return { name: g[3], role: 'member', group: g[0] }; }));
       S.groupSeedV = 2;
@@ -121,7 +121,7 @@
           '<td><select class="inline" data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></td>' +
           '<td><div class="actions"><button class="btn ghost sm" data-deny="' + a.id + '">교인 아님</button><button class="btn sm" data-ok="' + a.id + '">승인</button></div></td></tr>';
       }).join('') + '</table>' : '<p class="empty">기다리는 가입 신청이 없어요.</p>') + '</div>' +
-      '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">승인하면 신청한 분 휴대폰에 「앱이 열렸어요」 알림이 가요. 승인 담당: 정하람 간사님(목사님 결정).</p>';
+      '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">승인하면 신청한 분 휴대폰에 「앱이 열렸어요」 알림이 가요. 승인 담당: 교역자(목사님 결정).</p>';
   }
 
   function people() {
@@ -162,7 +162,7 @@
           '<button class="btn" style="justify-self:start">보내기</button></form></div>' +
       '<div class="grid" style="align-content:start"><div class="card"><h2>휴대폰에 이렇게 보여요</h2><div class="phone"><div class="push"><img src="icon-192.png" alt=""><div><b id="pt">제목</b><p id="pb">내용</p></div></div></div></div>' +
         '<div class="card"><h2>보낸 기록</h2>' + (S.sent.length ? '<table>' + S.sent.slice(0, 8).map(function (s) { return '<tr><td><b>' + esc(s.title) + '</b><div style="color:var(--muted);font-size:13px">' + esc(s.body) + '</div></td><td style="white-space:nowrap;color:var(--muted);font-size:13px">' + esc(s.to) + '<br>' + esc(s.at) + '</td></tr>'; }).join('') + '</table>' : '<p class="empty">아직 보낸 알림이 없어요.</p>') + '</div></div></div>' +
-      (leader ? '' : '<p class="note" style="margin-top:14px">긴급 알림을 목사님만 보낼지, 간사님도 보낼지는 2차 미팅에서 정해요.</p>');
+      (leader ? '' : '<p class="note" style="margin-top:14px">긴급 알림을 목사님만 보낼지, 교역자도 보낼지는 2차 미팅에서 정해요.</p>');
   }
 
   function jubo() {
@@ -298,7 +298,7 @@
         '<div class="card"><h2>유튜브에서 이렇게 보여요</h2><div class="ytprev">' + thumbHtml(false) + '<b>' + esc(VM.ytTitle) + '</b><small>예그린교회 · 조회수 0회 · 방금</small><pre>' + esc(VM.desc.split('\n').slice(0, 6).join('\n')) + '\n…더보기</pre></div></div></div>';
     } else if (VM.step === 5) {
       body = '<div class="grid g2"><div class="card"><h2>⑤ 유튜브에 올리기</h2><div class="form">' +
-          '<div class="ytconn"><span>▶</span><div><b>예그린교회 유튜브 채널</b><small>@yegrin · 처음 한 번 목사님·간사님이 업로드 권한을 허락해요</small></div><span class="tag gray">시안 · 연결 안 됨</span></div>' +
+          '<div class="ytconn"><span>▶</span><div><b>예그린교회 유튜브 채널</b><small>@yegrin · 처음 한 번 목사님·교역자가 업로드 권한을 허락해요</small></div><span class="tag gray">시안 · 연결 안 됨</span></div>' +
           '<div class="row"><label class="f">공개<select id="vmVis"><option value="public">공개</option><option value="unlisted">링크가 있는 사람만</option><option value="private">비공개</option></select></label><label class="f">재생목록<select id="vmList"><option>주일설교</option><option>새벽예배</option><option>특별집회</option></select></label></div>' +
           '<label class="f">올릴 때<select id="vmWhen"><option value="now">지금 바로</option><option value="later">예약</option></select></label>' +
           '<label class="f" id="vmAtWrap" style="display:none">예약 시간<input type="datetime-local" id="vmAt"></label>' +
@@ -441,7 +441,7 @@
       return true;
     }
     if (S.me.missing || !S.me.approved || ['pastor', 'admin', 'leader'].indexOf(S.me.role) < 0) {
-      shell('권한이 없어요', '<div class="card" style="max-width:480px"><p>' + (S.me.missing ? '교인 정보가 없어요.' : !S.me.approved ? '아직 가입 승인 전이에요. 간사님 승인 뒤에 다시 들어와 주세요.' : '관리자 화면은 담임목사님 · 관리자 · 목자만 볼 수 있어요.') + '</p><p style="margin-top:12px"><button class="btn ghost sm" data-logout>다른 번호로 로그인</button></p></div>');
+      shell('권한이 없어요', '<div class="card" style="max-width:480px"><p>' + (S.me.missing ? '교인 정보가 없어요.' : !S.me.approved ? '아직 가입 승인 전이에요. 교역자 승인 뒤에 다시 들어와 주세요.' : '관리자 화면은 담임목사님 · 관리자 · 목자만 볼 수 있어요.') + '</p><p style="margin-top:12px"><button class="btn ghost sm" data-logout>다른 번호로 로그인</button></p></div>');
       return true;
     }
     return false;

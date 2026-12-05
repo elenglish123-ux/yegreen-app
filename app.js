@@ -7,8 +7,8 @@
   var DATA_ROOT = 'https://elenglish123-ux.github.io/yegreen-site/';
   var KINDS = [['sunday', '주일설교'], ['dawn', '새벽예배'], ['reading', '성경통독'], ['study', '성경공부']];
   var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기', word: '📖 말씀 묵상', qt: '✍️ 필사', gpray: '🙏 목장 기도제목' };
-  // 목사님 결정(2026-11-18): 등록 교인만, 가입 승인은 정하람 간사
-  var APPROVER = '정하람 간사님';
+  // 목사님 결정(2026-11-18): 등록 교인만, 가입 승인은 교역자
+  var APPROVER = '교역자';   // 이름 대신 「교역자」 (나연 2026-12-05)
   var SENTENCE = '죄에서 멀어져 자유케 되는 교회';
   // 감사 챌린지는 기간 동안만 열림 — 새 챌린지는 여기에 한 줄 추가
   // 선교 소식 (앱에서만, 나라 이름만 — 선교사 이름은 안전 때문에 쓰지 않음)
@@ -253,7 +253,7 @@
   function isStaffMe() { return CLOUD ? !!S.me && (S.me.role === 'pastor' || S.me.role === 'admin') : !!S.admin && (S.adminRole === 'pastor' || S.adminRole === 'admin'); }
   function homeNotice() {   // 홈 맨 위: 가장 최근 전체 공지 (나연 2026-11-26), × 로 닫으면 그 공지는 다시 안 뜸
     if (!S.me || !S.me.approved) return '';
-    if (!CLOUD && !S.noticeSeed) { S.noticeSeed = 1; S.notifs.unshift({ id: 'n0', kind: 'notice', title: '예그린 앱이 출시되었습니다 🎉', body: '많은 사용 부탁드립니다. 쓰다가 궁금한 점은 정하람 간사님께 물어 주세요.', url: '#/', at: '오늘', read: false }); save(); }
+    if (!CLOUD && !S.noticeSeed) { S.noticeSeed = 1; S.notifs.unshift({ id: 'n0', kind: 'notice', title: '예그린 앱이 출시되었습니다 🎉', body: '많은 사용 부탁드립니다. 쓰다가 궁금한 점은 교역자께 물어 주세요.', url: '#/', at: '오늘', read: false }); save(); }
     var n = (S.notifs || []).filter(function (x) { return x.kind === 'notice'; })[0];
     if (!n || (S.noticeHidden || {})[n.id]) return '';
     return '<div class="card home-notice"><a href="' + esc(n.url || '#/news') + '"><span class="hn-ic">📣</span><span class="hn-tx"><b>' + esc(n.title) + '</b>' + (n.body ? '<small>' + esc(n.body) + '</small>' : '') + '</span></a><button class="hn-x" data-nhide="' + esc(n.id) + '" aria-label="공지 닫기">×</button></div>';
@@ -678,11 +678,11 @@
     if (CLOUD) return cloudGate();
     renderTop({ brand: true });
     if (S.me && !S.me.approved) {
-      return '<div class="card green" style="text-align:center;padding:26px 18px"><div style="font-size:2.2rem">⏳</div><div class="h2" style="color:var(--green-d)">승인을 기다리고 있어요</div><p class="sub" style="color:#55705f;margin-top:4px">' + esc(S.me.name) + '님, ' + APPROVER + '이 등록 교인인지 확인하면 알림으로 알려 드릴게요.</p></div>' +
-        '<div class="note"><b>시안 안내</b> 실제로는 ' + APPROVER + '이 승인해요. 지금은 아래 버튼으로 바로 승인해 볼 수 있어요.</div>' +
+      return '<div class="card green" style="text-align:center;padding:26px 18px"><div style="font-size:2.2rem">⏳</div><div class="h2" style="color:var(--green-d)">승인을 기다리고 있어요</div><p class="sub" style="color:#55705f;margin-top:4px">' + esc(S.me.name) + '님, ' + APPROVER + '가 등록 교인인지 확인하면 알림으로 알려 드릴게요.</p></div>' +
+        '<div class="note"><b>시안 안내</b> 실제로는 ' + APPROVER + '가 승인해요. 지금은 아래 버튼으로 바로 승인해 볼 수 있어요.</div>' +
         '<button class="btn" data-approve>시안: 바로 승인하기</button><button class="btn ghost" data-logout>처음부터 다시</button>';
     }
-    return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">가입하면 ' + APPROVER + '이 확인한 뒤 열려요</div></div>' +
+    return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">가입하면 ' + APPROVER + '가 확인한 뒤 열려요</div></div>' +
       '<div id="loginBtns" style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-login>휴대폰 번호로 시작하기</button><p class="sub" style="text-align:center">휴대폰 번호와 숫자 4자리 비밀번호로 가입해요</p></div>' +
       '<form id="joinForm" class="card" style="display:none;flex-direction:column;gap:12px">' +
         '<div class="h2">처음 한 번만 입력해요</div>' +
@@ -701,7 +701,7 @@
     if (!S.cloudReady) return '<div class="card" style="text-align:center;padding:40px 18px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 10px"><p class="sub">불러오는 중…</p></div>';
     var me = S.me;
     if (me && (me.status === 'pending' || me.missing)) {
-      return '<div class="card green" style="text-align:center;padding:26px 18px"><div style="font-size:2.2rem">⏳</div><div class="h2" style="color:var(--green-d)">승인을 기다리고 있어요</div><p class="sub" style="color:#55705f;margin-top:4px">' + esc(me.name || '') + (me.name ? '님, ' : '') + APPROVER + '이 등록 교인인지 확인하면 바로 열려요. 이 화면을 닫아 두셔도 돼요.</p></div>' +
+      return '<div class="card green" style="text-align:center;padding:26px 18px"><div style="font-size:2.2rem">⏳</div><div class="h2" style="color:var(--green-d)">승인을 기다리고 있어요</div><p class="sub" style="color:#55705f;margin-top:4px">' + esc(me.name || '') + (me.name ? '님, ' : '') + APPROVER + '가 등록 교인인지 확인하면 바로 열려요. 이 화면을 닫아 두셔도 돼요.</p></div>' +
         '<button class="btn ghost" data-logout>다른 번호로 로그인</button>';
     }
     if (me && (me.status === 'denied' || me.status === 'removed')) {
@@ -710,7 +710,7 @@
     var join = gateMode === 'join';
     var phone = '<label class="field"><span>휴대폰 번호</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="010-0000-0000"></label>';
     var pin = '<label class="field"><span>' + (join ? '비밀번호 정하기 (숫자 4자리)' : '비밀번호 (숫자 4자리)') + '</span><input name="pin" type="password" inputmode="numeric" pattern="' + (join ? '[0-9]{4}' : '[0-9]{4}|[0-9]{6}') + '" maxlength="' + (join ? 4 : 6) + '" autocomplete="' + (join ? 'new-password' : 'current-password') + '" required></label>';
-    return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">처음이면 가입하고, ' + APPROVER + '이 확인하면 열려요</div></div>' +
+    return '<div class="card green" style="text-align:center;padding:20px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 8px"><div class="slogan">' + SENTENCE + '</div><div class="h2" style="color:var(--green-d)">등록 교인만 쓰는 예그린교회 앱이에요</div><div class="sub" style="color:#55705f">처음이면 가입하고, ' + APPROVER + '가 확인하면 열려요</div></div>' +
       '<div class="seg"><a href="#" data-gm="login"' + (join ? '' : ' class="on"') + '>로그인</a><a href="#" data-gm="join"' + (join ? ' class="on"' : '') + '>처음이에요 (가입)</a></div>' +
       '<form id="authForm" class="card" style="display:flex;flex-direction:column;gap:12px" novalidate>' +
         (join ? '<label class="field"><span>이름</span><input name="name" maxlength="12" required autocomplete="name" placeholder="예: 홍길동"></label>' : '') +
@@ -934,7 +934,7 @@
   function groupRoom(q) { return sgChips(q) + (q.sg != null ? (q.sg ? sgRoom(q.sg) : sgList()) : groupRoom0(q)); }   // 소모임 (2026-11-27)
   function groupRoom0(q) {
     if (!S.me.group && CLOUD) {
-      return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">🏠</div><div class="h2">아직 목장이 정해지지 않았어요</div><p class="sub" style="margin-top:6px">' + APPROVER + '이 목장을 정해 드리면 이곳에서 목장 식구들과 나눌 수 있어요.</p></div>';
+      return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">🏠</div><div class="h2">아직 목장이 정해지지 않았어요</div><p class="sub" style="margin-top:6px">' + APPROVER + '가 목장을 정해 드리면 이곳에서 목장 식구들과 나눌 수 있어요.</p></div>';
     }
     if (CLOUD) return cloudGroupRoom(q);
     if (!S.me.group) {
@@ -2139,7 +2139,7 @@
         [['예수님을 그리워하는 교회', '눈물'], ['좁은 문을 통과하는 교회', '회개, 거듭남'], ['좁은 길을 걸어가는 교회', '사랑, 섬김'], ['선교하는 교회', '예배, 열방'], ['다음 세대를 준비하는 교회', '진로코칭']].map(function (r) { return '<tr><td>' + r[0] + '</td><td style="font-weight:600;color:var(--green)">' + r[1] + '</td></tr>'; }).join('') + '</table></div>' +
       '<div class="card"><div class="h2" style="margin-bottom:8px">비전 · WORLD</div><table class="wt">' +
         [['W', '예배하는 교회'], ['O', '기도하는 목장 교회'], ['R', '구제·봉사하는 교회'], ['L', '선교·전도하는 교회'], ['D', '제자 삼는 교회']].map(function (r) { return '<tr><td><b style="color:var(--gold);font-size:1.2rem;margin-right:10px">' + r[0] + '</b>' + r[1] + '</td><td></td></tr>'; }).join('') + '</table></div>' +
-      '<div class="card"><div class="h2" style="margin-bottom:8px">섬기는 사람들</div><table class="wt"><tr><td>고용진 목사</td><td>담임목사</td></tr><tr><td>정하람 간사</td><td>간사</td></tr></table></div>' +
+      '<div class="card"><div class="h2" style="margin-bottom:8px">섬기는 사람들</div><table class="wt"><tr><td>고용진 목사</td><td>담임목사</td></tr></table></div>' +
       '<div class="card"><div class="h2" style="margin-bottom:6px">함께하는 선교</div><p class="sub" style="font-size:.95rem">인도 · 필리핀 · 파푸아뉴기니 · 일본 · 북한(한국성결교회 협력) · 오픈도어선교회</p></div>';
   }
   function mission() { renderTop({ back: '뒤로', white: true }); return missionBody(); }
@@ -2230,7 +2230,7 @@
     return '<form class="card" id="pinForm" style="display:flex;flex-direction:column;gap:12px"><b>🔑 비밀번호 바꾸기</b>' +
       box('old', '지금 비밀번호', 'current-password') + box('n1', '새 비밀번호 (숫자 4자리)', 'new-password') + box('n2', '새 비밀번호 한 번 더', 'new-password') +
       '<p class="sub" id="pinMsg" style="color:var(--red,#c0392b);min-height:1em"></p><button class="btn">바꾸기</button>' +
-      '<p class="sub" style="font-size:.8rem">휴대폰을 바꾸거나 다시 로그인할 때 이 비밀번호를 써요. 잊으셨으면 ' + esc(APPROVER || '간사님') + '께 말씀해 주세요.</p></form>';
+      '<p class="sub" style="font-size:.8rem">휴대폰을 바꾸거나 다시 로그인할 때 이 비밀번호를 써요. 잊으셨으면 ' + esc(APPROVER || '교역자') + '께 말씀해 주세요.</p></form>';
   }
   function bindPin() {
     var f = $('#pinForm'); if (!f) return;
@@ -2280,7 +2280,7 @@
 
   // ================= 관리자 화면 (시안, 2026-11-18) =================
   // 권한(안) — 2차 미팅에서 목사님과 정함. 표의 값만 바꾸면 메뉴가 바뀜
-  var ROLES = { pastor: '담임목사', admin: '관리자(간사)', leader: '목자' };
+  var ROLES = { pastor: '담임목사', admin: '관리자', leader: '목자' };
   var SG_READY = false;   // 실제 서버에 소모임 규칙(schema.sql)을 넣으면 true로 (목사님 답 기다리는 중, 2026-11-29)
   var ADMIN_MENUS = [
     ['members', '👤', '가입 승인', '가입 신청을 확인하고 목장을 정해요', ['pastor', 'admin']],
@@ -2306,7 +2306,7 @@
     ];
     if (!S.groups || S.groupSeedV !== 2) {   // 예시 목장 10개 (2026-11-25, 예전 4개 시안에서 바꿈)
       S.groups = DEMO_GROUPS.map(function (g) { return { name: g.name, leader: g.leader, count: g.members.length + 1 }; });
-      S.people = [{ name: '고용진', role: 'pastor', group: '' }, { name: '정하람', role: 'admin', group: '' }]
+      S.people = [{ name: '고용진', role: 'pastor', group: '' }, { name: '교역자', role: 'admin', group: '' }]
         .concat(DEMO_GROUPS.map(function (g) { return { name: g.leader, role: 'leader', group: g.name }; }))
         .concat(DEMO_GROUPS.map(function (g) { return { name: g.members[0], role: 'member', group: g.name }; }));
       S.groupSeedV = 2;
