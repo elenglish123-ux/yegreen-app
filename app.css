@@ -606,3 +606,15 @@ button.rx { cursor: pointer; font-family: inherit; }
 .hr-log { display: block; text-align: center; margin-top: 10px; font-size: .8rem; font-weight: 700; color: var(--green-d); }
 .hero-jubo { background: #fbf4e3; border-color: #ecdcb2; color: #8a5f12; } .hero-jubo small { background: #c8962e; }
 .hero-peekrow { display: flex; align-items: center; gap: 8px; margin: 0 14px 0 16px; border-top: 1px dashed #e6e1d6; padding: 8px 0 12px; } .hero-peekrow .hero-peek { flex: 1; min-width: 0; margin: 0; padding: 0; border-top: 0; }
+/* 주보 드롭다운 (2026-12-05) */
+details.jdd { padding: 0; } details.jdd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; }
+details.jdd > summary::-webkit-details-marker { display: none; }
+details.jdd > summary h3 { margin: 0 !important; font-size: 1.05rem; } details.jdd > summary h3 small { display: block; margin: 2px 0 0 !important; font-size: .74rem; }
+details.jdd > summary::after { content: '⌄'; font-size: 1.3rem; line-height: 1; color: #8a8478; transition: transform .2s; flex: 0 0 auto; margin-top: -6px; }
+details.jdd[open] > summary::after { transform: rotate(180deg); margin-top: 4px; }
+details.jdd[open] > summary { border-bottom: 1px dashed #eee9e0; }
+.jdd-b { padding: 10px 16px 14px; } .jdd-sub + .jdd-sub { margin-top: 6px; } .jdd-sub .jsub:first-child { margin-top: 4px; }
+details.jnews { border-bottom: 1px dashed #eee9e0; } details.jnews:last-child { border-bottom: 0; }
+details.jnews > summary { list-style: none; cursor: pointer; padding: 10px 0; font-weight: 800; color: var(--green-d); display: flex; justify-content: space-between; gap: 8px; }
+details.jnews > summary::-webkit-details-marker { display: none; } details.jnews > summary::after { content: '+'; color: #8a8478; font-weight: 700; } details.jnews[open] > summary::after { content: '−'; }
+details.jnews ul { padding-bottom: 10px !important; }

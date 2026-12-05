@@ -489,7 +489,10 @@
     var p = b.verseRef && parseRange(String(b.verseRef).split(':')[0]);
     var days = ['주일', '월', '화', '수', '목', '금', '토'], start = new Date(b.date + 'T00:00:00');
     var W = b.worship || {}, M = b.mokjang || {}, F = b.fixed || {};
-    function sec(title, inner) { return inner ? '<div class="card jubo-sec"><h3>' + title + '</h3>' + inner + '</div>' : ''; }
+    // 주보는 칸마다 접어 두는 드롭다운 (나연 2026-12-05: 스크롤이 너무 길어서)
+    function dd(title, inner, cls) { return inner ? '<details class="card jubo-sec jdd' + (cls ? ' ' + cls : '') + '"><summary><h3>' + title + '</h3></summary><div class="jdd-b">' + inner + '</div></details>' : ''; }
+    function sec(title, inner) { return dd(title, inner); }
+    function sub(title, inner) { return inner ? '<div class="jdd-sub"><div class="jsub">' + title + '</div>' + inner + '</div>' : ''; }
     function ul(text) { var L = lines(text); return L.length ? '<ul>' + L.map(function (l) { return '<li>' + inl(l) + '</li>'; }).join('') + '</ul>' : ''; }
     function rows(text) {   // "이름 | 시간 | 장소" 줄들 → 표
       var L = String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean); if (!L.length) return '';
@@ -502,8 +505,7 @@
     var jump = [['worship', '예배'], ['news', '광고'], ['week', '모임'], ['serve', '섬김'], ['mok', '목장'], ['read', '성경'], ['info', '안내']].filter(function (j) {
       return { worship: 1, news: (b.news || []).length, week: (b.weekday || []).length || b.meetings, serve: (b.serve || []).length, mok: M.summary || M.questions, read: (b.reading || []).length, info: 1 }[j[0]];
     });
-    return '<div class="jb-jump">' + jump.map(function (j) { return '<a href="javascript:void 0" data-jump="jb-' + j[0] + '">' + j[1] + '</a>'; }).join('') + '</div>' +
-      '<div class="card jubo-cover"><div class="label">' + md(b.date) + ' 주일 주보' + (b.church && b.church.denom ? ' · ' + esc(b.church.denom) : '') + '</div>' +
+    return '<div class="card jubo-cover"><div class="label">' + md(b.date) + ' 주일 주보' + (b.church && b.church.denom ? ' · ' + esc(b.church.denom) : '') + '</div>' +
         '<div class="jt">' + esc(b.title || '') + '</div>' + (b.titleEn ? '<div class="je">' + esc(b.titleEn) + '</div>' : '') +
         (b.verse ? '<p class="jverse">' + esc(b.verse) + '</p>' : '') +
         (b.verseRef ? (p ? '<a class="jv" href="' + bibleUrl(p.code, p.from) + '" target="_blank" rel="noopener">📖 ' + esc(b.verseRef) + ' ›</a>' : '<div class="jv">📖 ' + esc(b.verseRef) + '</div>') : '') + '</div>' +
@@ -513,32 +515,31 @@
         (W.note ? '<p class="jnote">' + esc(W.note) + '</p>' : '') +
         (W.aftTitle ? '<div class="jaft"><b>' + esc(W.aftTime || '') + '</b> ' + esc(W.aftTitle) + '</div>' : '')) +
       // 교회 소식
-      A('news') + (b.news || []).map(function (n) { return sec(inl(n.t), ul(n.b)); }).join('') +
+      A('news') + dd('📣 교회 소식 <small>' + (b.news || []).length + '개</small>', (b.news || []).map(function (n) { return '<details class="jnews"><summary>' + inl(n.t) + '</summary>' + ul(n.b) + '</details>'; }).join('')) +
       // 주중 예배 · 모임
-      A('week') + sec('🕯 주중 예배', (b.weekday || []).filter(function (w) { return w.n; }).map(function (w) { return '<div class="jwk"><b>' + esc(w.n) + '</b><span>' + esc(w.t || '') + '</span><p>' + esc(w.c || '').replace(/\n/g, '<br>') + '</p></div>'; }).join('')) +
-      sec('🤝 모임 안내', ul(b.meetings)) +
+      A('week') + dd('🕯 주중 예배 · 모임', (b.weekday || []).filter(function (w) { return w.n; }).map(function (w) { return '<div class="jwk"><b>' + esc(w.n) + '</b><span>' + esc(w.t || '') + '</span><p>' + esc(w.c || '').replace(/\n/g, '<br>') + '</p></div>'; }).join('') + sub('🤝 모임 안내', ul(b.meetings))) +
       // 섬김 안내: 주보처럼 날짜별 표 (안내 · 청소 · 식사/설거지)
-      A('serve') + ((b.serve || []).filter(function (s) { return s.g || s.c || s.m; }).length ? '<div class="card jubo-sec"><h3>🍽 섬김 안내</h3><div class="jserve-wrap"><table class="jserve-t"><tr><th></th>' +
+      A('serve') + ((b.serve || []).filter(function (s) { return s.g || s.c || s.m; }).length ? '<details class="card jubo-sec jdd"><summary><h3>🍽 섬김 안내</h3></summary><div class="jdd-b"><div class="jserve-wrap"><table class="jserve-t"><tr><th></th>' +
         b.serve.map(function (s, i) { var d = new Date(start); d.setDate(d.getDate() + 7 * i); return '<th>' + (d.getMonth() + 1) + '/' + d.getDate() + '</th>'; }).join('') + '</tr>' +
         [['안내', 'g'], ['청소', 'c'], ['식사·설거지', 'm']].map(function (r) { return '<tr><th>' + r[0] + '</th>' + b.serve.map(function (s) { return '<td>' + esc(s[r[1]] || '').replace(/\n/g, '<br>') + '</td>'; }).join('') + '</tr>'; }).join('') +
-        '</table></div></div>' : '') +      // 목장
-      A('mok') + (M.summary || M.questions ? '<div class="card jubo-sec jubo-mok"><h3>🏡 ' + esc(M.title || '목장') + (M.titleEn ? ' <small>' + esc(M.titleEn) + '</small>' : '') + '</h3>' +
+        '</table></div></div></details>' : '') +      // 목장
+      A('mok') + (M.summary || M.questions ? '<details class="card jubo-sec jdd jubo-mok"><summary><h3>🏡 ' + esc(M.title || '목장') + (M.titleEn ? ' <small>' + esc(M.titleEn) + '</small>' : '') + '</h3></summary><div class="jdd-b">' +
         (M.steps ? '<div class="jsub">목장 순서</div>' + ul(M.steps) : '') +
         (M.summary ? '<div class="jsub">말씀 요약</div>' + paras(M.summary) : '') +
         (M.questions ? '<div class="jsub">나눔 질문</div><ol>' + lines(M.questions).map(function (q) { return '<li>' + inl(q) + '</li>'; }).join('') + '</ol>' : '') +
-        (M.prayer ? '<div class="jsub">기도</div>' + ul(M.prayer) : '') + '</div>' : '') +
-      A('read') + (b.reading && b.reading.length ? '<div class="card jubo-sec"><h3>📖 이번 주 성경읽기</h3><div class="jubo-read">' + b.reading.slice(0, 7).map(function (r, i) {
+        (M.prayer ? '<div class="jsub">기도</div>' + ul(M.prayer) : '') + '</div></details>' : '') +
+      A('read') + (b.reading && b.reading.length ? '<details class="card jubo-sec jdd"><summary><h3>📖 이번 주 성경읽기</h3></summary><div class="jdd-b"><div class="jubo-read">' + b.reading.slice(0, 7).map(function (r, i) {
         var d = new Date(start); d.setDate(d.getDate() + i);
         return '<div><b>' + days[i] + '</b><small>' + (d.getMonth() + 1) + '/' + d.getDate() + '</small><span>' + esc(r) + '</span></div>';
-      }).join('') + '</div></div>' : '') +
+      }).join('') + '</div></div></details>' : '') +
       // 뒷면(표지 쪽)·교회 안내도 다 펼쳐서 (나연 2026-11-25)
-      A('info') + sec('🕐 예배 시간', (F.times1 || F.times2 || F.times3 ? rows([F.times1, F.times2, F.times3].filter(Boolean).join('\n')) : '')) +
-      sec('🌿 예그린 비전', F.vision ? '<div class="jvision">' + lines(F.vision).map(function (l) { var x = l.split('|'); return '<div><b>' + esc((x[0] || '').trim()) + '</b><span>' + esc((x[1] || '').trim()) + '</span></div>'; }).join('') + '</div>' : '') +
-      sec('🌏 함께하는 선교지', F.missions ? '<div class="jmis">' + lines(F.missions).map(function (l) { var x = l.split(/\s+-\s+/); return '<div>' + flagOf(x[0]) + ' ' + (x[1] ? '<b>' + esc(x[0]) + '</b> ' + esc(x[1]) : '<b>' + esc(x[0]) + '</b>') + '</div>'; }).join('') + '</div>' : '') +
-      sec('🙋 새가족 등록 안내', F.newcomer ? '<div class="jflow">' + lines(F.newcomer).map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('<i>›</i>') + '</div>' : '') +
-      sec('👥 선교회 안내', F.groups ? rows(F.groups) : '') +
-      sec('📍 오시는 길', ul([F.address, F.directions].filter(Boolean).join('\n'))) +
-      (F.pastor || F.phone ? '<div class="card jubo-foot">' + (F.pastor ? '<div>담임목사 <b>' + esc(F.pastor) + '</b>' + (F.staff ? ' · 섬기는 이 <b>' + esc(F.staff) + '</b>' : '') + '</div>' : '') +
+      A('info') + dd('⛪ 교회 안내 <small>예배 시간 · 비전 · 선교지 · 오시는 길</small>', sub('🕐 예배 시간', (F.times1 || F.times2 || F.times3 ? rows([F.times1, F.times2, F.times3].filter(Boolean).join('\n')) : '')) +
+      sub('🌿 예그린 비전', F.vision ? '<div class="jvision">' + lines(F.vision).map(function (l) { var x = l.split('|'); return '<div><b>' + esc((x[0] || '').trim()) + '</b><span>' + esc((x[1] || '').trim()) + '</span></div>'; }).join('') + '</div>' : '') +
+      sub('🌏 함께하는 선교지', F.missions ? '<div class="jmis">' + lines(F.missions).map(function (l) { var x = l.split(/\s+-\s+/); return '<div>' + flagOf(x[0]) + ' ' + (x[1] ? '<b>' + esc(x[0]) + '</b> ' + esc(x[1]) : '<b>' + esc(x[0]) + '</b>') + '</div>'; }).join('') + '</div>' : '') +
+      sub('🙋 새가족 등록 안내', F.newcomer ? '<div class="jflow">' + lines(F.newcomer).map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('<i>›</i>') + '</div>' : '') +
+      sub('👥 선교회 안내', F.groups ? rows(F.groups) : '') +
+      sub('📍 오시는 길', ul([F.address, F.directions].filter(Boolean).join('\n')))) +
+      (F.pastor || F.phone ? '<div class="card jubo-foot">' + (F.pastor ? '<div>담임목사 <b>' + esc(F.pastor) + '</b>' + '' + '</div>' : '') +
         '<div>' + (F.phone ? '☎ <a href="tel:' + esc(F.phone) + '">' + esc(F.phone) + '</a>' : '') + (F.web ? ' · <a href="https://' + esc(String(F.web).replace(/^https?:\/\//, '')) + '" target="_blank" rel="noopener">' + esc(F.web) + '</a>' : '') + '</div></div>' : '') +      (b.images && b.images.length ? '<details class="card jubo-img"><summary>🖼 주보 원본 사진 보기</summary><div class="jubo">' + b.images.map(function (src, i) { return '<a href="' + esc(DATA_ROOT + src) + '" target="_blank" rel="noopener"><img src="' + esc(DATA_ROOT + src) + '" alt="주보 ' + (i + 1) + '면" loading="lazy"></a>'; }).join('') + '</div></details>' : '');
   }  function home() {
     setTimeout(gpRemind, 0);   // 목자: 주일 지나 기도제목 안 올렸으면 알림
@@ -842,12 +843,13 @@
     if (sub === 'prayer') return segs(sub) + prayerRoom(q);
     if (sub === 'bible') return segs(sub) + bibleRoom(q);
     if (sub === 'group') { setTimeout(gpRemind, 0); return segs(sub) + groupRoom(q); }
-    var f = q.cat === 'pray' ? 'all' : q.cat || 'all';   // 기도제목 칩은 뺌: 기도는 기도 공간에서 (전체 목록에는 계속 나옴, 나연 2026-11-26)
-    var list = S.posts.filter(function (p) { return p.scope !== 'group' && p.scope !== 'qt' && p.scope !== 'sg' && canSee(p) && (f === 'all' || p.cat === f || p.notice); });
+    var f = q.cat === 'pray' || q.cat === 'grace' ? 'all' : q.cat || 'all';   // 설교 은혜는 나눔에서 뺌, 말씀 페이지에만 (나연 2026-12-05)
+      // 기도제목 칩은 뺌: 기도는 기도 공간에서 (전체 목록에는 계속 나옴, 나연 2026-11-26)
+    var list = S.posts.filter(function (p) { return p.scope !== 'group' && p.scope !== 'qt' && p.scope !== 'sg' && p.cat !== 'grace' && canSee(p) && (f === 'all' || p.cat === f || p.notice); });
     list.sort(function (a, b) { return (b.notice ? 1 : 0) - (a.notice ? 1 : 0); });
     var ser = (MEDIA.sunday || [])[0];
-    var graceTop = ser && (f === 'all' || f === 'grace') ? '<a class="card grace" href="#/sermons?v=' + ser.videoId + '&g=1"><div class="label" style="color:#cfe3d6">이번 주 설교 · ' + md(ser.date) + '</div><b>' + esc(ser.title) + '</b><div style="font-size:.88rem;opacity:.85;margin-top:4px">이 설교로 받은 은혜와 이번 주 적용을 나눠 주세요 ✎</div></a>' : '';
-    return segs(sub) + '<div class="chips">' + [['all', '전체'], ['grace', '설교 은혜'], ['word', '말씀 묵상']].map(function (c) { return '<a class="chip' + (c[0] === f ? ' on' : '') + '" href="#/talk/church?cat=' + c[0] + '">' + c[1] + '</a>'; }).join('') + '</div>' +
+    var graceTop = false && ser ? '<a class="card grace" href="#/sermons?v=' + ser.videoId + '&g=1"><div class="label" style="color:#cfe3d6">이번 주 설교 · ' + md(ser.date) + '</div><b>' + esc(ser.title) + '</b><div style="font-size:.88rem;opacity:.85;margin-top:4px">이 설교로 받은 은혜와 이번 주 적용을 나눠 주세요 ✎</div></a>' : '';
+    return segs(sub) + '<div class="chips">' + [['all', '전체'], ['word', '말씀 묵상']].map(function (c) { return '<a class="chip' + (c[0] === f ? ' on' : '') + '" href="#/talk/church?cat=' + c[0] + '">' + c[1] + '</a>'; }).join('') + '</div>' +
       graceTop + (list.map(function (p) { return postCard(p, true); }).join('') || '<p class="empty">아직 글이 없어요.</p>');
   }
   // ---------- 목장 기도제목 (나연 2026-11-25) ----------
@@ -1287,7 +1289,7 @@
     var to = q.to === 'group' ? 'group' : q.to === 'sg' && q.sg ? 'sg' : 'all', sgTo = to === 'sg' ? q.sg : '';
     renderTop({ back: '취소', white: true, right: '<button class="pill-btn" id="postBtn" disabled>올리기</button>' });
     return '<div><div class="sub" style="font-weight:700;margin-bottom:6px">어떤 글인가요?</div><div class="chips" id="catPick">' +
-        Object.keys(CATS).filter(function (k) { return ['thanks', 'qt', 'gpray'].indexOf(k) < 0; }).map(function (k, i) { return '<button class="chip' + ((q.cat ? k === q.cat : i === 0) ? ' on' : '') + '" data-v="' + k + '">' + CATS[k] + '</button>'; }).join('') + '</div></div>' +
+        Object.keys(CATS).filter(function (k) { return ['thanks', 'qt', 'gpray', 'grace'].indexOf(k) < 0; }).map(function (k, i) { return '<button class="chip' + ((q.cat ? k === q.cat : i === 0) ? ' on' : '') + '" data-v="' + k + '">' + CATS[k] + '</button>'; }).join('') + '</div></div>' +
       '<div><div class="sub" style="font-weight:700;margin-bottom:6px">누구에게 보일까요?</div><div class="chips" id="scopePick">' +
         (sgTo ? '<button class="chip on" data-v="sg" data-sg="' + esc(sgTo) + '">👥 ' + esc(sgTo) + '</button>' : ['pastor', 'group', 'all'].map(function (k) { return '<button class="chip' + (k === to ? ' on' : '') + '" data-v="' + k + '">' + (k === 'pastor' ? '🔒 ' : '') + SCOPES[k] + '</button>'; }).join('')) + '</div></div>' +
       '<textarea id="wText" rows="9" maxlength="1000" placeholder="' + (q.cat === 'grace' ? '이 설교로 받은 은혜와 이번 주 적용을 짧게 적어 주세요.' : '교회 식구들과 나누고 싶은 이야기를 적어 주세요.') + '"></textarea><div class="counter"><span id="wCount">0</span> / 1000</div>' +
