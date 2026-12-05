@@ -285,12 +285,16 @@
     var g = graceOf(s);
     return '<a class="hero-grace" href="#/sermons?v=' + s.videoId + '&g=1"><span class="hg-ico">💬</span><b>' + g.people + '명</b><small>나누기</small></a>';
   }
+  function homeJuboMini() {   // 말씀 제목 옆: 주보 (나누기와 같은 크기, 금색) (나연 2026-12-05)
+    var b = (window.BULLETINS || [])[0]; if (!b) return '';
+    return '<a class="hero-grace hero-jubo" href="#/news?tab=jubo"><span class="hg-ico">📰</span><b>' + md(b.date) + '</b><small>주보</small></a>';
+  }
   function homeGracePeek(s) {   // 카드 아래: 가장 최근 은혜 한 줄 미리보기
     if (!s || !S.me || !S.me.approved) return '';
     var g = graceOf(s), last = g.list[0];
-    return '<a class="hero-peek" href="#/sermons?v=' + s.videoId + '&g=1">' + (last
+    return '<div class="hero-peekrow"><a class="hero-peek" href="#/sermons?v=' + s.videoId + '&g=1">' + (last
       ? '<div class="pk-t"><b>' + esc(last.author || '') + '</b> ' + esc(String(last.text || '').replace(/^\(예시\)\s*/, '').slice(0, 80)) + '</div><div class="pk-n">💬 ' + g.people + '명이 은혜를 나눴어요 ›</div>'
-      : '이 설교로 받은 은혜를 처음 나눠 주세요 ✍️') + '</a>';
+      : '이 설교로 받은 은혜를 처음 나눠 주세요 ✍️') + '</a>' + homeGrace(s) + '</div>';   // 나누기는 아래 줄로 따로 (나연 2026-12-05)
   }  // 오늘의 신앙 루틴: 각자 고르는 칸 (나연 2026-11-26). 기본 = 성경읽기 · 오늘의 기도 · 이번 주 말씀
   var ROUTINES = [['read', '📖 성경읽기'], ['pray', '🙏 오늘의 기도'], ['sermon', '▶️ 이번 주 말씀'], ['grace', '💬 은혜 나누기'], ['thanks', '🌾 감사 한 가지'], ['pil', '✍️ 필사']];
   function routineOf(id) {
@@ -571,12 +575,12 @@
     return homeStaff() + homeNotice() +
       // 말씀과 받은 은혜를 한 카드로 (나연 2026-11-26)
       (s ? '<div class="card hero sm"><a class="hero-main" href="#/sermons?v=' + s.videoId + '"><div class="thumb" style="background-image:url(' + thumb(s.videoId) + ')"><span class="play"></span></div>' +
-        '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀</div><div class="h1">' + esc(s.title) + '</div><div class="sub">' + [md(s.date), s.passage, s.preacher].filter(Boolean).map(esc).join(' · ') + '</div></a>' + homeGrace(s) + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
+        '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀</div><div class="h1">' + esc(s.title) + '</div><div class="sub">' + [md(s.date), s.passage, s.preacher].filter(Boolean).map(esc).join(' · ') + '</div></a>' + homeJuboMini() + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
       homeRoutine() +   // 성경읽기는 루틴 칸 하나로 (큰 카드는 뺌, 나연 2026-11-26)
       homeGroup() +
       homeFamily() +
       (ev ? '<div class="card ev-card ev-colors"><div class="sec-title" style="margin:0 0 4px"><b>📅 다가오는 일정</b><a href="#/news?tab=jubo">주보</a></div>' + ev + '</div>' : '') +
-      (b ? '<a class="card home-jubo" href="#/news?tab=jubo"><span class="hj-ic">📰</span><span class="hj-tx"><b>' + md(b.date) + ' 주보</b><small>' + esc(b.title || '') + (bulletinNews().length ? ' · 교회 소식 ' + bulletinNews().length + '개' : '') + '</small></span><span class="hj-go">보기 ›</span></a>' : '');
+      (false && b ? '<a class="card home-jubo" href="#/news?tab=jubo"><span class="hj-ic">📰</span><span class="hj-tx"><b>' + md(b.date) + ' 주보</b><small>' + esc(b.title || '') + (bulletinNews().length ? ' · 교회 소식 ' + bulletinNews().length + '개' : '') + '</small></span><span class="hj-go">보기 ›</span></a>' : '');
   }
 
   // ---------- 말씀 ----------
@@ -594,10 +598,10 @@
         '<div>' + (cur.series ? '<div class="label">' + esc(cur.series) + '</div>' : '') + '<div class="h1">' + esc(cur.title) + '</div><div class="sub">' + [md(cur.date), cur.passage, cur.preacher].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
         sermonTools(cur) + graceBox(cur);
     }
-    // 지난 설교는 5개만 바로, 나머지는 「더보기」 (나연 2026-11-26)
+    // 지난 설교는 3개만 바로(12-05), 나머지는 「더보기」 (나연 2026-11-26)
     function vrow(i) { return '<a class="vrow' + (cur && i.videoId === cur.videoId ? ' on' : '') + '" href="#/sermons?kind=' + kind + '&v=' + i.videoId + '" data-s="' + esc((i.title + ' ' + (i.passage || '')).toLowerCase()) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><b>' + esc(i.title) + '</b><div class="sub">' + [md(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></a>'; }
-    html += '<div class="sec-title" style="margin:6px 0 0"><b>지난 말씀</b><span class="sub">' + list.length + '편</span></div><div class="vlist" id="vlist">' + list.slice(0, 5).map(vrow).join('') +
-      (list.length > 5 ? '<details class="vmore" id="vmore"><summary>지난 말씀 ' + (list.length - 5) + '편 더 보기</summary>' + list.slice(5).map(vrow).join('') + '</details>' : '') + '</div>' +      '<a class="btn ghost" href="https://www.youtube.com/@yegrin" target="_blank" rel="noopener">유튜브 채널에서 더 보기</a>';
+    html += '<div class="sec-title" style="margin:6px 0 0"><b>지난 말씀</b><span class="sub">' + list.length + '편</span></div><div class="vlist" id="vlist">' + list.slice(0, 3).map(vrow).join('') +
+      (list.length > 3 ? '<details class="vmore" id="vmore"><summary>지난 말씀 ' + (list.length - 3) + '편 더 보기</summary>' + list.slice(3).map(vrow).join('') + '</details>' : '') + '</div>' +      '<a class="btn ghost" href="https://www.youtube.com/@yegrin" target="_blank" rel="noopener">유튜브 채널에서 더 보기</a>';
     return html;
   }
   // 말씀 영상 아래 도구 (나연 2026-11-26): 다 들었어요 · 본문 바로 읽기 · 말씀 요약과 나눔 질문(그 주 주보) · 나만의 설교 노트
@@ -607,11 +611,11 @@
     var first = String(cur.passage || '').split(/[,·]/)[0].split(':')[0].trim(), pr = first && parseRange(first);
     if (pr) out += '<a class="btn small ghost" href="' + bibleUrl(pr.code, pr.from) + '" target="_blank" rel="noopener">📖 ' + esc(cur.passage) + ' 읽기</a>';
     out += '</div>';
-    var b = BULLETINS.filter(function (x) { return x.date === cur.date; })[0], M = b && b.mokjang;
-    if (M && (M.summary || M.questions)) out += '<details class="card stool"><summary>📝 말씀 요약 · 나눔 질문 <small>' + md(b.date) + ' 주보</small></summary>' +
-      (M.summary ? '<div class="jsub">말씀 요약</div>' + String(M.summary).split(/\n\s*\n/).map(function (x) { return '<p>' + inl(x.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('') : '') +
-      (M.questions ? '<div class="jsub">나눔 질문</div><ol>' + lines(M.questions).map(function (q) { return '<li>' + inl(q) + '</li>'; }).join('') + '</ol>' : '') + '</details>';
-    if (me) { var note = (S.notes || {})[cur.videoId] || ''; out += '<details class="card stool"' + (note ? ' open' : '') + '><summary>✏️ 나의 설교 노트 <small>나만 보여요</small></summary><textarea id="sNote" data-vid="' + esc(cur.videoId) + '" rows="5" maxlength="3000" placeholder="들으면서 마음에 남는 말씀과 생각을 적어 보세요. 저절로 저장돼요.">' + esc(note) + '</textarea><div class="sub" id="sNoteMsg" style="font-size:.74rem;margin-top:4px">' + (note ? '저장돼 있어요' : '') + '</div></details>'; }
+
+    // 말씀 요약·나눔 질문·나의 설교 노트는 말씀 페이지에서 뺌 (나연 2026-12-05). 요약은 주보에서 봐요
+
+
+
     return out;
   }  // ---------- 영상 아래 「이 설교로 받은 은혜」 (나연 2026-11-25) ----------
   // 은혜 글은 cat 'grace' + vid(영상 번호). 교회 나눔 「설교 은혜」에도 함께 보임. 「나만 보기」는 이 휴대폰에(yegreen-grace-v1)
@@ -2765,11 +2769,20 @@
     if (tab < 0) $('#app').classList.add('no-tabs');
     if (after) after();
     var path = p.join('/');
-    if (path !== lastPath) window.scrollTo(0, 0);
+    if (path !== lastPath || TAB_TOP) window.scrollTo(0, 0);
+    TAB_TOP = false;
     lastPath = path;
     if (member && S.firstRun) firstRun();
   }
   window.addEventListener('hashchange', route);
+  // 아래 탭(홈·말씀·소식·나눔·더보기)을 누르면 언제나 화면 맨 위부터 (나연 2026-12-05)
+  var TAB_TOP = false;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('#tabs a'); if (!a) return;
+    TAB_TOP = true;
+    var h = a.getAttribute('href');
+    if (h === location.hash || (h === '#/' && !location.hash)) { e.preventDefault(); TAB_TOP = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
 
   applyBig();
   if (CLOUD) {

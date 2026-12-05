@@ -604,3 +604,5 @@ button.rx { cursor: pointer; font-family: inherit; }
 .sg-item .sg-tx small { color: #888; font-size: .78rem; }
 .sg-item .sg-tx em { font-style: normal; font-size: .8rem; font-weight: 700; color: var(--green-d); }button.hr-it { font: inherit; cursor: pointer; width: 100%; -webkit-tap-highlight-color: transparent; } button.hr-it:active { transform: scale(.97); }
 .hr-log { display: block; text-align: center; margin-top: 10px; font-size: .8rem; font-weight: 700; color: var(--green-d); }
+.hero-jubo { background: #fbf4e3; border-color: #ecdcb2; color: #8a5f12; } .hero-jubo small { background: #c8962e; }
+.hero-peekrow { display: flex; align-items: center; gap: 8px; margin: 0 14px 0 16px; border-top: 1px dashed #e6e1d6; padding: 8px 0 12px; } .hero-peekrow .hero-peek { flex: 1; min-width: 0; margin: 0; padding: 0; border-top: 0; }
