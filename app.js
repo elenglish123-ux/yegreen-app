@@ -73,7 +73,7 @@
     try {
       if (!CLOUD) return localStorage.setItem(KEY, JSON.stringify(S));
       // 서버 모드: 이 기기에는 개인 것만 저장 (공유 데이터는 서버가 매번 다시 채움)
-      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'customRoutines', 'customDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
+      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
       localStorage.setItem(KEY + '-cloud', JSON.stringify(keep));
     } catch (e) {}
   }
@@ -296,14 +296,15 @@
   function routineOf(id) {
     var today = dayKey(new Date()), s = (MEDIA.sunday || [])[0];
     if (id === 'read') { var r = !!(S.readDone && S.readDone[today]), mn = missedDays().length; return { on: r, label: '📖 성경읽기', sub: r ? (mn ? '읽었어요 · 밀린 ' + mn + '일' : '읽었어요') : (mn ? '밀린 ' + mn + '일' : '오늘 말씀'), url: '#/talk/bible?s=read' }; }
-    if (id === 'pil') { var q = !!qtDays()[today]; return { on: q, label: '✍️ 필사', sub: q ? '올렸어요' : '큐티인', url: '#/talk/bible?s=pil' }; }
+    var rd = !!(S.rDone && S.rDone[id] && S.rDone[id][today]);
+    if (id === 'pil') { var q = !!qtDays()[today] || rd; return { on: q, label: '✍️ 필사', sub: q ? '올렸어요' : '큐티인', url: '#/talk/bible?s=pil' }; }
     if (id === 'pray') {
       var vows = myVows().filter(function (x) { return !x.done && vowInfo(x).active; }), vowOn = vows.filter(function (x) { return vowInfo(x).todayOn; }).length;
-      var prayed = prayers().some(function (x) { return x.day === today; }) || S.posts.some(function (p) { return p.mine && p.cat === 'pray' && p.ts && dayKey(new Date(p.ts)) === today; }) || (S.vowMin && Object.keys(S.vowMin).some(function (k) { return S.vowMin[k][today]; }));
-      return vows.length ? { on: vowOn >= vows.length, label: '🏁 기도 챌린지', sub: '오늘 ' + vowOn + '/' + vows.length, url: '#/talk/prayer?t=ch' } : { on: !!prayed, label: '🙏 오늘의 기도', sub: prayed ? '드렸어요' : '한 줄 기도', url: '#/talk/prayer' };
+      var prayed = prayers().some(function (x) { return x.day === today; }) || S.posts.some(function (p) { return p.mine && p.cat === 'pray' && p.ts && dayKey(new Date(p.ts)) === today; }) || (S.vowMin && Object.keys(S.vowMin).some(function (k) { return S.vowMin[k][today]; })) || rd;
+      return vows.length ? { on: vowOn >= vows.length || rd, label: '🏁 기도 챌린지', sub: '오늘 ' + vowOn + '/' + vows.length, url: '#/talk/prayer?t=ch' } : { on: !!prayed, label: '🙏 오늘의 기도', sub: prayed ? '드렸어요' : '한 줄 기도', url: '#/talk/prayer' };
     }
     if (id === 'sermon') { var h = !!(s && S.sermonDone && S.sermonDone[s.videoId]); return { on: h, label: '▶️ 이번 주 말씀', sub: h ? '들었어요' : '설교 듣기', url: s ? '#/sermons?v=' + s.videoId : '#/sermons' }; }
-    if (id === 'grace') { var g = !!s && (graces().some(function (x) { return x.vid === s.videoId; }) || S.posts.some(function (p) { return p.mine && p.cat === 'grace' && p.vid === s.videoId; })); return { on: g, label: '💬 은혜 나누기', sub: g ? '나눴어요' : '이번 주', url: s ? '#/sermons?v=' + s.videoId + '&g=1' : '#/sermons' }; }
+    if (id === 'grace') { var g = rd || !!s && (graces().some(function (x) { return x.vid === s.videoId; }) || S.posts.some(function (p) { return p.mine && p.cat === 'grace' && p.vid === s.videoId; })); return { on: g, label: '💬 은혜 나누기', sub: g ? '나눴어요' : '이번 주', url: s ? '#/sermons?v=' + s.videoId + '&g=1' : '#/sermons' }; }
     if (/^c\d+$/.test(id)) {   // 직접 만든 칸: 누르면 오늘 체크 (나연 2026-11-26)
       var cu = (S.customRoutines || []).filter(function (x) { return x.id === id; })[0]; if (!cu) return null;
       var cd = !!((S.customDone || {})[id] || {})[today];
@@ -315,7 +316,7 @@
   function myRoutine() { var r = (S.routine || []).filter(function (id) { return ROUTINES.some(function (x) { return x[0] === id; }) || (S.customRoutines || []).some(function (x) { return x.id === id; }); }); return r.length ? r : ['read', 'pray', 'sermon']; }
   function homeRoutine() {
     if (!S.me || !S.me.approved) return '';
-    var ids = myRoutine(), list = ids.map(routineOf).filter(Boolean), n = list.filter(function (x) { return x.on; }).length;
+    var ids = myRoutine(), list = ids.map(function (id) { var x = routineOf(id); if (x) x.id = id; return x; }).filter(Boolean), n = list.filter(function (x) { return x.on; }).length;
     var edit = S.routineEdit ? '<div class="hr-edit"><div class="sub" style="font-size:.8rem;margin-bottom:6px">나에게 맞는 칸을 2~4개 골라 주세요</div><div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">' +
       ROUTINES.concat((S.customRoutines || []).map(function (c) { return [c.id, '✏️ ' + c.name]; })).map(function (x) { return '<button type="button" class="chip' + (ids.indexOf(x[0]) >= 0 ? ' on' : '') + '" data-rtog="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
       '<form class="row" id="rcForm" style="margin-top:8px;align-items:center"><input name="n" maxlength="10" placeholder="✏️ 직접 만들기 (예: 찬양 한 곡 듣기)" style="flex:1;min-width:0;font:inherit;font-size:.86rem;padding:8px 10px;border:1px solid #e3e0d8;border-radius:10px"><button class="btn small ghost" style="flex:0 0 auto">더하기</button></form>' +
@@ -323,7 +324,52 @@
       '<button class="btn small" data-rdone style="margin-top:8px">완료</button></div>' : '';
     return '<div class="card home-routine"><div class="sec-title" style="margin:0 0 8px"><b>⭐ 오늘의 신앙 루틴</b><span class="sub">' + (n === list.length ? '다 했어요 🙌' : n + '/' + list.length) + ' · <button class="hr-set" data-redit>⚙ 바꾸기</button></span></div>' +
       edit + '<div class="hr-row" style="grid-template-columns:repeat(' + list.length + ',1fr)">' +
-      list.map(function (x) { return '<a class="hr-it' + (x.on ? ' on' : '') + '" href="' + x.url + '"' + (x.toggle ? ' data-rcheck="' + x.toggle + '"' : '') + '><i>' + (x.on ? '✓' : '') + '</i><b>' + esc(x.label) + '</b><small>' + esc(x.sub) + '</small></a>'; }).join('') + '</div></div>';
+      list.map(function (x) { return '<button type="button" class="hr-it' + (x.on ? ' on' : '') + '" data-rck="' + x.id + '"><i>' + (x.on ? '✓' : '') + '</i><b>' + esc(x.label) + '</b><small>' + esc(x.sub) + '</small></button>'; }).join('') + '</div>' +
+      '<a class="hr-log" href="#/routine">📅 나의 신앙 기록 보기 ›</a></div>';
+  }
+  // 루틴 칸은 눌러서 체크만 (페이지로 안 넘어감), 체크한 날은 「나의 신앙 기록」에 쌓임 (나연 2026-12-05)
+  function rdOf(id) { S.rDone = S.rDone || {}; return S.rDone[id] = S.rDone[id] || {}; }
+  function routineDays(id) {
+    var R = {}, add = function (o) { Object.keys(o || {}).forEach(function (k) { if (o[k]) R[k] = 1; }); };
+    add(S.rDone && S.rDone[id]);
+    if (id === 'read') add(S.readDone);
+    if (id === 'pil') add(qtDays());
+    if (id === 'thanks') add(thanksDays());
+    if (id === 'sermon') Object.keys(S.sermonDone || {}).forEach(function (v) { var d = S.sermonDone[v]; if (typeof d === 'string') R[d] = 1; });
+    if (id === 'pray') {
+      prayers().forEach(function (x) { if (x.day) R[x.day] = 1; });
+      S.posts.forEach(function (p) { if (p.mine && p.cat === 'pray' && p.ts) R[dayKey(new Date(p.ts))] = 1; });
+      Object.keys(S.vowMin || {}).forEach(function (v) { add(S.vowMin[v]); });
+    }
+    if (id === 'grace') S.posts.forEach(function (p) { if (p.mine && p.cat === 'grace' && p.ts) R[dayKey(new Date(p.ts))] = 1; });
+    if (/^c\d+$/.test(id)) add((S.customDone || {})[id]);
+    return R;
+  }
+  function routineCheck(id) {   // 오늘 체크 켜기/끄기
+    var k = dayKey(new Date()), s = (MEDIA.sunday || [])[0], x = routineOf(id); if (!x) return;
+    if (id === 'read') { toggleRead(k); }
+    else if (id === 'sermon' && s) { S.sermonDone = S.sermonDone || {}; if (S.sermonDone[s.videoId]) delete S.sermonDone[s.videoId]; else S.sermonDone[s.videoId] = k; }
+    else if (id === 'thanks') { S.thanksDays = S.thanksDays || {}; if (S.thanksDays[k]) delete S.thanksDays[k]; else S.thanksDays[k] = 1; }
+    else if (/^c\d+$/.test(id)) { S.customDone = S.customDone || {}; var D = S.customDone[id] = S.customDone[id] || {}; if (D[k]) delete D[k]; else D[k] = 1; }
+    else { var M = rdOf(id); if (M[k]) delete M[k]; else if (x.on) { toast('오늘 이미 기록돼 있어요 ✓'); return; } else M[k] = 1; }
+    save(); route();
+    var y = routineOf(id); if (y && y.on) toast('오늘 체크했어요 ✓ 기록에 쌓였어요');
+    else if (y && !y.on) toast('체크를 풀었어요');
+    else if (x.on) toast('오늘 이미 기록돼 있어요 ✓');
+  }
+  function routinePage() {
+    renderTop({ back: '뒤로', white: true });
+    var now = new Date(), ids = myRoutine();
+    var others = ROUTINES.map(function (x) { return x[0]; }).concat((S.customRoutines || []).map(function (c) { return c.id; })).filter(function (id) { return ids.indexOf(id) < 0 && Object.keys(routineDays(id)).length; });
+    var card = function (id) {
+      var x = routineOf(id); if (!x) return '';
+      var g = monthGrid(routineDays(id), '✓'), all = Object.keys(routineDays(id)).length;
+      return '<div class="card"><div class="sec-title" style="margin:0 0 8px"><b>' + esc(x.label) + '</b><span class="sub">' + (now.getMonth() + 1) + '월</span></div>' +
+        '<div class="rd-stats"><div><b>' + g.streak + '</b><span>일 연속</span></div><div><b>' + g.month + '</b><span>이번 달</span></div><div><b>' + all + '</b><span>모두 합쳐</span></div></div>' + g.html +
+        '<a class="sub" href="' + x.url + '" style="display:block;margin-top:8px;font-size:.8rem;color:var(--green-d)">' + esc(x.label.replace(/^\S+\s/, '')) + ' 화면으로 가기 ›</a></div>';
+    };
+    return '<div class="sec-title"><b>📅 나의 신앙 기록</b></div><p class="sub" style="margin:-4px 0 10px">홈에서 체크한 날이 여기에 쌓여요. 이 휴대폰에만 저장돼요.</p>' +
+      ids.map(card).join('') + (others.length ? '<div class="sec-title"><b>예전에 했던 루틴</b></div>' + others.map(card).join('') : '');
   }  function homeGroup() {   // 우리 목장 한 줄 (+ 목자님: 기도제목 안 올렸으면 알림)
     if (!S.me || !S.me.approved || !S.me.group) return '';
     var dg = !CLOUD && demoGroup(S.me.group);
@@ -427,7 +473,7 @@
     document.querySelectorAll('[data-rtog]').forEach(function (b) { b.onclick = function () { var r = myRoutine().slice(), id = b.dataset.rtog, i = r.indexOf(id); if (i >= 0) { if (r.length <= 2) { toast('2개 이상 골라 주세요'); return; } r.splice(i, 1); } else { if (r.length >= 4) { toast('4개까지 고를 수 있어요'); return; } r.push(id); } S.routine = ROUTINES.map(function (x) { return x[0]; }).concat((S.customRoutines || []).map(function (c) { return c.id; })).filter(function (k) { return r.indexOf(k) >= 0; }); save(); route(); }; });
     var rcf = $('#rcForm'); if (rcf) rcf.onsubmit = function (e) { e.preventDefault(); var n = rcf.n.value.trim(); if (!n) return; var r = myRoutine().slice(); if (r.length >= 4) { toast('4개까지 고를 수 있어요. 먼저 하나를 빼 주세요'); return; } S.customRoutines = S.customRoutines || []; var id = 'c' + Date.now(); S.customRoutines.push({ id: id, name: n }); r.push(id); S.routine = r; save(); route(); toast('「' + n + '」 칸을 만들었어요 ✏️'); };
     document.querySelectorAll('[data-rcdel]').forEach(function (b) { b.onclick = function () { var id = b.dataset.rcdel; S.customRoutines = (S.customRoutines || []).filter(function (c) { return c.id !== id; }); S.routine = myRoutine().filter(function (k) { return k !== id; }); if (S.routine.length < 2) S.routine = null; save(); route(); }; });
-    document.querySelectorAll('[data-rcheck]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var id = a.dataset.rcheck, k = dayKey(new Date()); S.customDone = S.customDone || {}; var D = S.customDone[id] = S.customDone[id] || {}; if (D[k]) delete D[k]; else D[k] = 1; save(); route(); if (D[k]) toast('오늘 체크했어요 ✓'); }; });
+    document.querySelectorAll('[data-rck]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); routineCheck(a.dataset.rck); }; });
     var rd = $('[data-rdone]'); if (rd) rd.onclick = function () { S.routineEdit = false; save(); route(); };
     document.querySelectorAll('[data-nhide]').forEach(function (x) { x.onclick = function () { S.noticeHidden = S.noticeHidden || {}; S.noticeHidden[x.dataset.nhide] = 1; save(); route(); }; });
     var b = $('[data-readdone]');
@@ -2710,6 +2756,7 @@
       case 'newcomer': tab = 4; html = newcomer(); after = bindNewcomer; break;
       case 'pin': tab = -1; html = pinPage(); after = bindPin; break;   // 비밀번호 바꾸기 (2026-11-29)
       case 'alerts': tab = -1; html = alerts(); after = bindAlerts; break;
+      case 'routine': tab = 0; html = routinePage(); break;   // 나의 신앙 기록 (2026-12-05)
       case 'admin': tab = 4; html = adminRoute(p[1]); after = bindAdminAll; break;
       default: location.hash = '#/'; return;
     }
