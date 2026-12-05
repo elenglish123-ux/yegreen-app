@@ -33,10 +33,10 @@
       admin: false,
       alerts: { notice: true, event: true, sermon: false, talk: true, group: true, diary: false, quiet: true },
       notifs: [
-        { id: 'n1', kind: 'notice', title: '감사주간이 시작됐어요', body: '11월 9일부터 21일까지, 기도 공간의 감사 기도로 함께해요.', url: '#/talk/prayer?p=vow&c=thanks', at: '11월 9일', read: false },
+        { id: 'n1', kind: 'notice', title: '감사주간이 시작됐어요', body: '11월 9일부터 21일까지, 나눔 › 기도의 감사 기도로 함께해요.', url: '#/talk/prayer?p=vow&c=thanks', at: '11월 9일', read: false },
       ],
       posts: [
-        { id: 'p0', notice: true, cat: 'thanks', scope: 'all', author: '교회 공지', text: '11월 9일부터 21일까지 감사주간이에요. 기도 공간 「감사 기도」에 오늘의 감사를 적고 나눠 주세요.', at: '공지', count: 0, reacted: false, comments: [] },
+        { id: 'p0', notice: true, cat: 'thanks', scope: 'all', author: '교회 공지', text: '11월 9일부터 21일까지 감사주간이에요. 나눔 › 기도 「감사 기도」에 오늘의 감사를 적고 나눠 주세요.', at: '공지', count: 0, reacted: false, comments: [] },
         { id: 'p1', cat: 'pray', scope: 'all', author: '이소망', text: '이번 주 수술을 앞둔 어머니를 위해 함께 기도해 주세요.', at: '어제', count: 12, reacted: false, comments: [{ author: '박은혜', text: '어머님 위해 기도할게요 🙏' }] },
         { id: 'p2', cat: 'thanks', scope: 'all', author: '최믿음', text: '오랜만에 온 가족이 함께 예배드릴 수 있어서 감사했어요.', at: '2일 전', count: 9, reacted: false, comments: [] },
         { id: 'g1', cat: 'pray', scope: 'group', group: null, author: '정하늘', text: '다음 주 면접이 있어요. 준비한 만큼 잘 말할 수 있도록 기도 부탁드려요.', at: '어제', count: 6, reacted: false, comments: [] },
@@ -592,7 +592,7 @@
     if (hit && !q.kind) { kind = hit.kind; list = MEDIA[kind] || []; }
     var cur = hit ? hit.item : list[0];
     renderTop({ title: '말씀', right: '<button class="icon-btn" data-search aria-label="검색">' + svg('search', 2) + '</button>' });
-    var html = '<div class="chips">' + KINDS.map(function (k) { return '<a class="chip' + (k[0] === kind ? ' on' : '') + '" href="#/sermons?kind=' + k[0] + '">' + k[1] + '</a>'; }).join('') + '</div>' +
+    var html = '<div class="chips">' + KINDS.filter(function (k) { return k[0] !== 'reading' || kind === 'reading'; }).map(function (k) { return '<a class="chip' + (k[0] === kind ? ' on' : '') + '" href="#/sermons?kind=' + k[0] + '">' + k[1] + '</a>'; }).join('') + '</div>' +
       '<input id="sq" placeholder="제목·본문으로 찾기" hidden>';
     if (cur) {
       html += '<div class="player"><iframe src="https://www.youtube.com/embed/' + cur.videoId + '?rel=0&playsinline=1" title="' + esc(cur.title) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
@@ -833,7 +833,7 @@
       '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
   }
   function segs(on) {
-    return '<div class="seg">' + [['church', '교회 나눔'], ['group', '목장방'], ['bible', '성경'], ['prayer', '기도 공간']].map(function (s) { return '<a href="#/talk/' + s[0] + '"' + (s[0] === on ? ' class="on"' : '') + '>' + s[1] + '</a>'; }).join('') + '</div>';
+    return '<div class="seg">' + [['church', '교회 나눔'], ['group', '목장방'], ['prayer', '기도'], ['bible', '성경']]   /* 기도 공간 → 기도, 성경과 자리 바꿈 (나연 2026-12-05) */.map(function (s) { return '<a href="#/talk/' + s[0] + '"' + (s[0] === on ? ' class="on"' : '') + '>' + s[1] + '</a>'; }).join('') + '</div>';
   }
   function talk(sub, q) {
     if (!S.me || !S.me.approved) return gate();
@@ -1252,6 +1252,16 @@
     });
   }
   function bindTalk() {
+    var tp = document.getElementById('tdPlayer');   // 성경통독 영상: 누르면 그 자리에서 재생
+    if (tp) {
+      var play = function (id) { tp.outerHTML = '<div class="player" id="tdPlayer"><iframe src="https://www.youtube.com/embed/' + id + '?rel=0&playsinline=1&autoplay=1" title="성경통독" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>'; tp = document.getElementById('tdPlayer'); };
+      tp.onclick = function () { play(tp.dataset.rv); };
+      document.querySelectorAll('.td-more [data-rv]').forEach(function (b) { b.onclick = function () {
+        document.querySelectorAll('.td-more [data-rv]').forEach(function (x) { x.classList.toggle('on', x === b); });
+        document.getElementById('tdT').textContent = b.dataset.rvt; document.getElementById('tdS').textContent = b.dataset.rvs;
+        play(b.dataset.rv); b.closest('details').open = false; window.scrollTo({ top: document.getElementById('tdPlayer').getBoundingClientRect().top + scrollY - 80, behavior: 'smooth' });
+      }; });
+    }
     document.querySelectorAll('[data-react]').forEach(function (b) {
       b.onclick = function (e) { e.preventDefault(); react(b.dataset.react); route(); };
     });
@@ -1682,7 +1692,7 @@
     function challengePage() {   // 나의 기도 챌린지 현황
       var all = myVows(), on = all.filter(function (x) { return !x.done && !vowInfo(x).over; }), off = all.filter(function (x) { return x.done || vowInfo(x).over; });
       function card(x) { return '<div class="card vow-item-card"><p class="vow-title">' + esc(x.text) + '</p>' + vowTrack(x) + '</div>'; }
-      return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도 공간으로</a>' +
+      return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도로</a>' +
         '<div class="card note-cover" style="background:linear-gradient(150deg,#b5542a,#e9883f)"><div style="font-size:1.6rem">🏁</div><b>나의 기도 챌린지</b><p>' + on.length + '개 진행 중' + (off.length ? ' · 마친 챌린지 ' + off.length + '개' : '') + '</p></div>' +
         (on.length ? on.map(card).join('') : '<p class="empty">진행 중인 챌린지가 없어요.</p>') +
         '<a class="btn ghost" href="#/talk/prayer?p=vow">＋ 새 챌린지 만들기</a>' +
@@ -1705,10 +1715,10 @@
             '<p>' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + x.img + '" alt="기도 사진" data-qtview="1">' : '') + (ans ? '' : vowTrack(x, true)) + act + '</div></div>';
         }).join('') + '</div>';
       }).join('');
-      return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도 공간으로</a>' +
+      return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도로</a>' +
         '<div class="card note-cover"><div style="font-size:1.6rem">📒</div><b>나의 기도 노트</b><p>기도할 때 펼쳐 보세요. 한 제목씩 천천히 기도해요.</p></div>' +
         '<div class="seg" style="grid-template-columns:1fr 1fr"><a href="#/talk/prayer?t=note"' + (ans ? '' : ' class="on"') + '>🙏 기도할 제목 ' + tot.open + '</a><a href="#/talk/prayer?t=note&a=1"' + (ans ? ' class="on"' : '') + '>🙌 응답된 기도 ' + tot.done + '</a></div>' +
-        (secs ? '<div class="card note-paper">' + secs + '</div>' : '<p class="empty">' + (ans ? '아직 응답된 기도가 없어요. 응답되면 여기에 모여요.' : '기도할 제목이 없어요. 기도 공간에서 오늘의 기도를 적어 보세요.') + '</p>') +
+        (secs ? '<div class="card note-paper">' + secs + '</div>' : '<p class="empty">' + (ans ? '아직 응답된 기도가 없어요. 응답되면 여기에 모여요.' : '기도할 제목이 없어요. 기도에서 오늘의 기도를 적어 보세요.') + '</p>') +
         (ans && total ? '<p class="sub" style="text-align:center;font-size:.82rem">하나님이 응답하신 기도 ' + total + '개, 감사해요 🙌</p>' : '');
     }
     var tabs = '<div class="sec-title" style="margin:6px 0 6px"><b>기도 모아 보기</b><a class="btn small" href="#/talk/prayer?t=note" style="flex:0 0 auto">📒 기도 노트</a></div>' +
@@ -2000,6 +2010,16 @@
       };
     });
   }
+  // 성경통독 영상: 말씀 탭에서 옮겨 와 「오늘 읽을 말씀」 바로 아래 (나연 2026-12-05, 같은 진도라서)
+  function tongdokCard(vid) {
+    var rv = MEDIA.reading || []; if (!rv.length) return '';
+    var cur = (vid && rv.filter(function (x) { return x.videoId === vid; })[0]) || rv[0];
+    function row(i) { return '<button type="button" class="vrow' + (i.videoId === cur.videoId ? ' on' : '') + '" data-rv="' + esc(i.videoId) + '" data-rvt="' + esc(i.title) + '" data-rvs="' + esc([md(i.date), i.passage].filter(Boolean).join(' · ')) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><b>' + esc(i.title) + '</b><div class="sub">' + [md(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></button>'; }
+    return '<div class="card td-card"><div class="sec-title" style="margin:0 0 8px"><b>▶️ 성경통독 영상</b><span class="sub">함께 읽는 진도</span></div>' +
+      '<button type="button" class="player td-lazy" id="tdPlayer" data-rv="' + esc(cur.videoId) + '" style="background-image:url(' + thumb(cur.videoId) + ')"><span class="td-play">▶</span></button>' +
+      '<b class="td-t" id="tdT">' + esc(cur.title) + '</b><div class="sub" id="tdS" style="font-size:.8rem">' + [md(cur.date), cur.passage].filter(Boolean).map(esc).join(' · ') + '</div>' +
+      (rv.length > 1 ? '<details class="vmore td-more"><summary>지난 통독 영상 ' + (rv.length - 1) + '편</summary><div class="vlist">' + rv.slice(0, 30).map(row).join('') + '</div></details>' : '') + '</div>';
+  }
   function bibleRoom(q) {   // 성경 탭: 성경읽기(기본) → 필사 (나연 2026-11-25)
     q = q || {};
     var sub = q.s === 'pil' ? 'pil' : 'read';
@@ -2041,7 +2061,7 @@
       (r ? '<div class="h1" style="font-size:1.35rem;color:var(--green-d)">' + (p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(r.text)) + '</div><div class="sub" style="margin-bottom:10px">' + r.from + '</div>' +
         (chips ? '<div class="chips" style="margin-bottom:10px">' + chips + '</div>' : '') + strip
         : '<p class="sub" style="margin:2px 0 10px">이번 주 읽기 진도가 아직 없고, 최근 진도도 다 읽으셨어요 👏 오늘 스스로 읽은 말씀이 있다면 아래 버튼으로 기록해 두세요.</p>') +
-      '<div class="row">' + (video ? '<a class="btn small ghost" href="#/sermons?kind=reading&v=' + video + '">▶ 통독 영상</a>' : '') +
+      '<div class="row">' +
         (catchUp ? '<button class="btn small" data-readday="' + catchUp + '">이 부분 읽었어요</button>' : '<button class="btn small' + (done ? '' : ' ghost') + '" data-readday="' + today + '">' + (done ? '오늘 읽었어요 ✓' : '오늘 읽었어요') + '</button>') + '</div>' +
       '<div class="together"><b>' + readCount(done) + '명</b><span>오늘 함께 읽었어요<small>이름 없이 숫자만 보여요' + (CLOUD ? '' : ' · 시안 숫자') + '</small></span></div>' + readBars() +
       (p ? '<p class="sub" style="margin-top:8px;font-size:.78rem">장을 누르면 개역개정 성경이 열려요.</p>' : '') + '</div>';
@@ -2089,7 +2109,7 @@
         '<div class="sub" style="font-size:.8rem;margin-top:4px">' + (x.mine ? '나' : esc(x.author || '')) + ' · ' + esc(x.at) + (x.mine && !x.local && x.count ? ' · 🙌 ' + x.count + '명이 아멘했어요' : '') + '</div>' +
         '<p class="text" style="margin:6px 0 8px">' + esc(x.text) + '</p>' + (acts ? '<div class="row">' + acts + '</div>' : '') + '</div>';
     }).join('');
-    return top + mine + table + form +
+    return top + tongdokCard(video) + mine + table + form +
       '<div class="sec-title"><b>💬 함께 나누는 묵상 ' + list.length + '</b></div>' + (feed || '<p class="empty">아직 남긴 묵상이 없어요.</p>');
   }
   function bindBible() {
