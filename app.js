@@ -1399,6 +1399,8 @@
     ['group', '🏡 우리 목장', '우리 목장 식구만 볼 수 있어요.'],
     ['all', '⛪ 교회 전체', '등록 교인 모두 볼 수 있어요.'],
   ];
+  // 오늘의 기도 말머리는 4개만 보여 줌 (나연 2026-12-05). 예전 말머리 글은 그대로 보이게 HEADS는 남김
+  var HSHOW = ['sorry', 'inter', 'thanks', 'etc'];
   function headOf(k) { return HEADS.filter(function (h) { return h[0] === k; })[0] || null; }
   function pscopeOf(k) { return PSCOPES.filter(function (s) { return s[0] === k; })[0] || PSCOPES[0]; }
   var PKEY = 'yegreen-prayer-v1';
@@ -1632,7 +1634,8 @@
     var old = { mine: 'me', with: 'all' };
     var tab = byScope[q.t] ? q.t : old[q.t] || 'all';
     var hf = q.h && headOf(q.h) ? q.h : '';
-    var pick = headOf(q.p) || headOf(hf) || HEADS[0];   // ?p=vow&c=thanks 로 들어오면 감사 기도 챌린지가 골라진 채로
+    var pick = headOf(q.p) || headOf(hf) || headOf('sorry');
+    if (pick[0] !== 'vow' && HSHOW.indexOf(pick[0]) < 0) pick = headOf('sorry');   // ?p=vow&c=thanks 로 들어오면 감사 기도 챌린지가 골라진 채로
     var ck = ctypeOf(q.c || 'vow');
     var list = byScope[tab].filter(function (x) { return !hf || x.head === hf; });
     var open = list.filter(function (x) { return !x.done; }), done = list.filter(function (x) { return x.done; });
@@ -1653,10 +1656,8 @@
         (acts ? '<div class="row" style="flex-wrap:wrap">' + acts + '</div>' : '') + '</div>';
     }
     var form = '<form class="card" id="prayForm" style="display:flex;flex-direction:column;gap:10px"><b>오늘의 기도</b>' +
-        '<div class="sub" style="font-weight:700">어떤 기도인가요?</div><div class="ph-pick" id="phPick">' + HEADS.filter(function (h) { return h[0] !== 'vow'; }).map(function (h) { return '<button type="button" class="ph-b' + (h[0] === pick[0] ? ' on' : '') + (h[0] === 'etc' ? ' wide' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') +
-          // 챌린지는 맨 아래 따로 (나연 2026-11-25): 하루 기도와 구분
-          '<div class="ph-or">꾸준히 이어 가고 싶다면</div>' +
-          '<button type="button" class="ph-b ph-ch wide' + (pick[0] === 'vow' ? ' on' : '') + '" data-v="vow">🏁 나의 기도 챌린지 만들기<small>작정 · 감사 · 아침 · 말씀 기도를 며칠 동안 이어 가요</small></button></div>' +
+        '<details class="ph-dd" id="phDD"><summary><span>어떤 기도인가요?</span><b id="phCur">' + pick[2] + ' ' + esc(pick[0] === 'vow' ? '나의 기도 챌린지' : pick[1]) + '</b></summary><div class="ph-pick" id="phPick">' + HSHOW.map(headOf).map(function (h) { return '<button type="button" class="ph-b' + (h[0] === pick[0] ? ' on' : '') + (h[0] === 'etc' ? ' wide' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') +
+'</div></details>' +
         '<div id="vowBox" class="vow-set"' + (pick[0] === 'vow' ? '' : ' hidden') + '><b>🏁 나의 기도 챌린지 만들기</b>' +
           '<div class="sub" style="font-weight:700">어떤 챌린지인가요?</div><div class="chips" id="vkPick" style="margin:0;flex-wrap:wrap;overflow:visible">' +
             CTYPES.map(function (c) { return '<button type="button" class="chip' + (c[0] === ck[0] ? ' on' : '') + '" data-v="' + c[0] + '" data-d="' + c[3] + '" data-m="' + c[4] + '">' + c[2] + ' ' + c[1] + '</button>'; }).join('') + '</div>' +
@@ -1668,11 +1669,13 @@
             [0, 10, 20, 30, 60].map(function (m) { return '<button type="button" class="chip" data-v="' + m + '">' + (m ? vowTime(m) : '정하지 않음') + '</button>'; }).join('') +
             '<label class="vow-in"><input name="vm" type="number" min="0" max="600" value="' + ck[4] + '">분</label></div>' +
           '<div class="ph-help" id="vowHelp"></div></div>' +
-        '<div class="sub" style="font-weight:700">누구와 나눌까요?</div><div class="chips" id="psPick" style="margin:0;flex-wrap:wrap;overflow:visible">' + PSCOPES.map(function (s, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="ph-help" id="psHelp">' + PSCOPES[0][2] + '</div>' +
+        '<details class="ph-dd" id="psDD"><summary><span>누구와 나눌까요?</span><b id="psCur">' + PSCOPES[0][1] + '</b></summary><div class="chips" id="psPick" style="margin:0;flex-wrap:wrap;overflow:visible">' + PSCOPES.map(function (s, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+        '</details><div class="ph-help" id="psHelp" style="margin-top:-4px">' + PSCOPES[0][2] + '</div>' +
         '<textarea name="t" rows="4" maxlength="1000" required placeholder="' + pick[3] + '"></textarea>' +
         '<label class="ph-photo"><input type="file" accept="image/*" id="prFile" hidden><span id="prPrev">📷 사진 함께 올리기 (선택)</span></label>' +
-        '<button class="btn">기도 드리기</button></form>';
+        '<button class="btn">기도 드리기</button>' +
+        // 챌린지 만들기는 「기도 드리기」 아래로 따로 (나연 2026-12-05)
+        '<div class="ph-or">꾸준히 이어 가고 싶다면</div>' + '<button type="button" class="ph-b ph-ch wide' + (pick[0] === 'vow' ? ' on' : '') + '" data-v="vow">🏁 나의 기도 챌린지 만들기<small>작정 · 감사 · 아침 · 말씀 기도를 며칠 동안 이어 가요</small></button>' + '</form>';
     var TABN = { me: '🔒 나만', pastor: '🙏 목사님께', group: '🏡 목장', all: '⛪ 교회' };
     if (q.t === 'note') return prayerNote();
     if (q.t === 'ch') return challengePage();
@@ -1712,8 +1715,9 @@
       '<div class="seg ph-tabs">' + ['me', 'pastor', 'group', 'all'].map(function (k) {
         return '<a href="' + link(k, hf) + '"' + (k === tab ? ' class="on"' : '') + '>' + TABN[k] + ' <small>' + byScope[k].filter(function (x) { return !x.done; }).length +(k === 'pastor' && hard ? ' ❗' : '') + '</small></a>';
       }).join('') + '</div>' + '<div class="ph-help" style="margin-top:6px">' + (tab === 'pastor' && !isPastor ? '내가 목사님께만 보낸 기도예요. 목사님만 보실 수 있어요.' : pscopeOf(tab)[2]) + '</div>';
-    var chips = '<div class="chips">' + [['', '모든 기도']].concat(HEADS.map(function (h) { return [h[0], h[2] + ' ' + h[1].replace(/^하나님, /, '')]; }))
-      .map(function (c) { return '<a class="chip' + (c[0] === hf ? ' on' : '') + '" href="' + link(tab, c[0]) + '">' + esc(c[1]) + '</a>'; }).join('') + '</div>';
+    // 말머리 거르기도 드롭다운으로 (나연 2026-12-05)
+    var chips = '<label class="ph-filter">말머리 <select id="phFilter">' + [['', '모든 기도']].concat(HSHOW.concat(['vow']).map(headOf).map(function (h) { return [h[0], h[2] + ' ' + h[1]]; }))
+      .map(function (c) { return '<option value="' + link(tab, c[0]) + '"' + (c[0] === (hf || '') ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select></label>';
     var empty = { me: '나만 보는 기도가 아직 없어요.', pastor: isPastor ? '목사님께 온 기도가 없어요.' : '목사님께 보낸 기도가 아직 없어요.', group: '목장에 올라온 기도가 아직 없어요.', all: '교회에 올라온 기도가 아직 없어요.' }[tab];
     // 진행 중인 내 작정 기도: 성경읽기처럼 맨 위에서 날마다 체크
     var vows = [].concat(byScope.me, byScope.pastor, byScope.group, byScope.all).filter(function (x) { return x.mine && x.vow && !x.done && !vowInfo(x).over; });
@@ -1753,7 +1757,9 @@
     }
     function postById(id) { return S.posts.filter(function (x) { return x.id === id; })[0]; }
     if (f) {
-      $('#phPick').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#phPick').querySelectorAll('.ph-b').forEach(function (c) { c.classList.toggle('on', c === b); }); f.t.placeholder = headOf(b.dataset.v)[3]; $('#vowBox').hidden = b.dataset.v !== 'vow'; };
+      $('#prayForm').querySelectorAll('.ph-b').forEach(function (x) { x.addEventListener('click', function () { if (x.dataset.v === 'vow') setTimeout(function () { var vb = $('#vowBox'); if (vb) window.scrollTo({ top: vb.getBoundingClientRect().top + scrollY - 80, behavior: 'smooth' }); }, 50); }); });
+      $('#prayForm').onclick = function (e) { var b = e.target.closest('.ph-b[data-v]'); if (!b) return; $('#prayForm').querySelectorAll('.ph-b').forEach(function (c) { c.classList.toggle('on', c === b); }); f.t.placeholder = headOf(b.dataset.v)[3]; $('#vowBox').hidden = b.dataset.v !== 'vow'; var hh = headOf(b.dataset.v); $('#phCur').textContent = hh[2] + ' ' + (hh[0] === 'vow' ? '나의 기도 챌린지' : hh[1]); $('#phDD').open = false; };
+      var pf = $('#phFilter'); if (pf) pf.onchange = function () { location.hash = pf.value; };
       // 기도 챌린지: 종류 → 기본 기간·시간, 칩 ↔ 숫자 칸
       $('#vkPick').onclick = function (e) {
         var b = e.target.closest('.chip'); if (!b) return;
@@ -1776,13 +1782,14 @@
       $('#psPick').onclick = function (e) {
         var b = e.target.closest('[data-v]'); if (!b) return;
         $('#psPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
-        var hard = $('#phPick .on').dataset.v === 'hard';
+        $('#psCur').textContent = pscopeOf(b.dataset.v)[1]; $('#psDD').open = false;
+        var hard = $('#prayForm .ph-b.on').dataset.v === 'hard';
         $('#psHelp').textContent = pscopeOf(b.dataset.v)[2] + (b.dataset.v === 'pastor' && hard ? ' 목사님이 힘든 기도를 먼저 챙겨 보세요.' : '');
       };
       f.onsubmit = function (e) {
         e.preventDefault();
         var v = f.t.value.trim(); if (!v) return;
-        var head = $('#phPick .on').dataset.v, scope = $('#psPick .on').dataset.v;
+        var head = $('#prayForm .ph-b.on').dataset.v, scope = $('#psPick .on').dataset.v;
         if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
         if (head === 'thanks') { S.thanksDays = S.thanksDays || {}; S.thanksDays[dayKey(new Date())] = 1; save(); }
         var vk = $('#vkPick .on').dataset.v;

@@ -618,3 +618,14 @@ details.jnews { border-bottom: 1px dashed #eee9e0; } details.jnews:last-child { 
 details.jnews > summary { list-style: none; cursor: pointer; padding: 10px 0; font-weight: 800; color: var(--green-d); display: flex; justify-content: space-between; gap: 8px; }
 details.jnews > summary::-webkit-details-marker { display: none; } details.jnews > summary::after { content: '+'; color: #8a8478; font-weight: 700; } details.jnews[open] > summary::after { content: '−'; }
 details.jnews ul { padding-bottom: 10px !important; }
+/* 오늘의 기도 드롭다운 (2026-12-05) */
+details.ph-dd { border: 1.5px solid #e3ece6; border-radius: 14px; background: #f6faf7; }
+details.ph-dd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 11px 14px; }
+details.ph-dd > summary::-webkit-details-marker { display: none; }
+details.ph-dd > summary span { font-size: .84rem; font-weight: 700; color: #6f6a60; }
+details.ph-dd > summary b { margin-left: auto; color: var(--green-d); font-size: .95rem; }
+details.ph-dd > summary::after { content: '⌄'; font-size: 1.2rem; line-height: 1; color: #8a8478; margin-top: -6px; transition: transform .2s; }
+details.ph-dd[open] > summary::after { transform: rotate(180deg); margin-top: 4px; }
+details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px; }
+.ph-filter { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .84rem; font-weight: 700; color: #6f6a60; }
+.ph-filter select { flex: 1; font: inherit; font-weight: 700; color: var(--green-d); padding: 9px 12px; border: 1.5px solid #e3ece6; border-radius: 12px; background: #fff; }
