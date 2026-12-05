@@ -838,7 +838,7 @@
   function talk(sub, q) {
     if (!S.me || !S.me.approved) return gate();
     sub = sub || 'church';
-    renderTop({ title: '나눔', right: sub === 'diary' || sub === 'prayer' || sub === 'bible' ? '' : '<a class="icon-btn" href="#/write?to=' + (sub === 'group' ? 'group' : 'all') + '" aria-label="글쓰기">' + svg('pen', 2) + '</a>', bell: true });
+    renderTop({ title: '나눔', right: '<a class="icon-btn" href="#/write?k=' + (sub === 'prayer' ? 'pray' : sub === 'bible' ? (q && q.s === 'pil' ? 'qt' : 'word') : 'group') + '&to=' + (sub === 'group' ? 'group' : 'all') + '" aria-label="글쓰기">' + svg('pen', 2) + '</a>', bell: true });
     if (sub === 'diary') { sub = 'prayer'; q = { p: 'vow', c: 'thanks' }; }   // 감사 챌린지 탭은 기도 공간 「감사 기도」로 합침 (2026-11-25)
     if (sub === 'prayer') return segs(sub) + prayerRoom(q);
     if (sub === 'bible') return segs(sub) + bibleRoom(q);
@@ -1294,46 +1294,104 @@
   }
 
   // 글쓰기
+  // 글쓰기 (나연 2026-12-05): 나눔 오른쪽 위 연필 → 블로그 글처럼 한 화면에서
+  //   ① 어떤 글인가요(기도·말씀 묵상·필사·이야기) → ② 글 내용 → ③ 공개 범위. 저장 곳은 각 방과 같음
+  var WKINDS = [
+    ['pray', '🙏', '기도', '회개 · 중보 · 감사 · 자유 기도'],
+    ['word', '📖', '말씀 묵상', '마음에 남은 구절과 오늘의 적용'],
+    ['qt', '✍️', '필사', '큐티 책 사진이나 직접 타이핑'],
+    ['group', '💬', '이야기 나눔', '목장 · 교회 식구와 나누는 이야기'],
+  ];
+  var GSCOPES = [['pastor', '🔒 목사님께만', '담임목사님만 보실 수 있어요.'], ['group', '🏡 우리 목장', '우리 목장 식구만 볼 수 있어요.'], ['all', '⛪ 교회 전체', '등록 교인 모두 볼 수 있어요.']];
+  function wScopes(k) { return k === 'pray' ? PSCOPES : k === 'word' ? WSCOPES : k === 'qt' ? QSCOPES : GSCOPES; }
   function write(q) {
     if (!S.me || !S.me.approved) { location.hash = '#/talk'; return ''; }
-    var to = q.to === 'group' ? 'group' : q.to === 'sg' && q.sg ? 'sg' : 'all', sgTo = to === 'sg' ? q.sg : '';
+    var sgTo = q.to === 'sg' && q.sg ? q.sg : '';
+    var k = sgTo ? 'group' : ({ pray: 'pray', word: 'word', qt: 'qt', group: 'group' })[q.k || q.cat] || 'group';
     renderTop({ back: '취소', white: true, right: '<button class="pill-btn" id="postBtn" disabled>올리기</button>' });
-    return '<div><div class="sub" style="font-weight:700;margin-bottom:6px">어떤 글인가요?</div><div class="chips" id="catPick">' +
-        Object.keys(CATS).filter(function (k) { return ['thanks', 'qt', 'gpray', 'grace'].indexOf(k) < 0; }).map(function (k, i) { return '<button class="chip' + ((q.cat ? k === q.cat : i === 0) ? ' on' : '') + '" data-v="' + k + '">' + CATS[k] + '</button>'; }).join('') + '</div></div>' +
-      '<div><div class="sub" style="font-weight:700;margin-bottom:6px">누구에게 보일까요?</div><div class="chips" id="scopePick">' +
-        (sgTo ? '<button class="chip on" data-v="sg" data-sg="' + esc(sgTo) + '">👥 ' + esc(sgTo) + '</button>' : ['pastor', 'group', 'all'].map(function (k) { return '<button class="chip' + (k === to ? ' on' : '') + '" data-v="' + k + '">' + (k === 'pastor' ? '🔒 ' : '') + SCOPES[k] + '</button>'; }).join('')) + '</div></div>' +
-      '<textarea id="wText" rows="9" maxlength="1000" placeholder="' + (q.cat === 'grace' ? '이 설교로 받은 은혜와 이번 주 적용을 짧게 적어 주세요.' : '교회 식구들과 나누고 싶은 이야기를 적어 주세요.') + '"></textarea><div class="counter"><span id="wCount">0</span> / 1000</div>' +
-      '<div class="card green sub" style="color:#55705f">💡 다른 사람의 이름이나 사정은 허락을 받고 적어 주세요.</div>';
+    return '<div class="wr" data-k="' + k + '" data-to="' + esc(q.to || '') + '" data-sg="' + esc(sgTo) + '">' +
+      '<div class="wr-step"><i>1</i>어떤 글인가요?</div>' +
+      '<div class="wr-kinds" id="wrKind">' + WKINDS.filter(function (x) { return !sgTo || x[0] === 'group'; }).map(function (x) {
+        return '<button type="button" class="wr-k' + (x[0] === k ? ' on' : '') + '" data-v="' + x[0] + '"><span>' + x[1] + '</span><b>' + x[2] + '</b><small>' + x[3] + '</small></button>'; }).join('') + '</div>' +
+      '<div class="wr-step"><i>2</i>글 내용</div>' +
+      '<div class="card wr-body"><div id="wrExtra"></div>' +
+        '<textarea id="wText" rows="10" maxlength="3000"></textarea><div class="counter"><span id="wCount">0</span> / 3000</div>' +
+        '<label class="ph-photo" id="wrPhotoL"><input type="file" accept="image/*" id="wrFile" hidden><span id="wrPrev">📷 사진 함께 올리기 (선택)</span></label></div>' +
+      '<div class="wr-step"><i>3</i>누구에게 보일까요?</div>' +
+      '<div class="card wr-scope"><div class="chips" id="scopePick" style="margin:0;flex-wrap:wrap;overflow:visible"></div><div class="ph-help" id="wrScopeHelp" style="margin-top:8px"></div></div>' +
+      '<button class="btn" id="postBtn2" disabled style="width:100%">올리기</button>' +
+      '<div class="card green sub" style="color:#55705f;margin-top:12px">💡 다른 사람의 이름이나 사정은 허락을 받고 적어 주세요.</div></div>';
   }
   function bindWrite() {
-    var t = $('#wText');
-    if (!t) return;
-    ['#catPick', '#scopePick'].forEach(function (id) {
-      $(id).onclick = function (e) {
-        var b = e.target.closest('[data-v]'); if (!b) return;
-        $(id).querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
-      };
-    });
-    t.oninput = function () { $('#wCount').textContent = t.value.length; $('#postBtn').disabled = !t.value.trim(); };
-    $('#postBtn').onclick = function () {
-      var scope = $('#scopePick .on').dataset.v, cat = $('#catPick .on').dataset.v;
-      var vid = cat === 'grace' && (MEDIA.sunday || [])[0] ? MEDIA.sunday[0].videoId : undefined;
-      var sgName = scope === 'sg' ? $('#scopePick .on').dataset.sg : '', backTo = scope === 'group' ? '#/talk/group' : scope === 'sg' ? '#/talk/group?sg=' + encodeURIComponent(sgName) : '#/talk/church';   // 은혜 글은 이번 주 설교에 묶어 말씀 탭 은혜 칸에도 모이게
-      if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 정해 주세요.'); return; }
-      if (CLOUD) {
-        $('#postBtn').disabled = true;
-        YG.addPost({ cat: cat, scope: scope, sg: sgName, text: t.value.trim(), vid: vid }).then(function () {
-          toast(scope === 'pastor' ? '목사님께만 보냈어요.' : (scope === 'sg' ? sgName : SCOPES[scope]) + '에 올렸어요.');
-          location.replace(backTo);
-        }, function (e) { console.warn(e); $('#postBtn').disabled = false; toast('올리지 못했어요. 인터넷 연결을 확인해 주세요.'); });
-        return;
-      }
-      S.posts.unshift({ id: 'p' + Date.now(), cat: cat, vid: vid, scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgName : undefined, author: S.me.name, text: t.value.trim(), at: '방금', mine: true, count: 0, reacted: false, comments: [] });
-      save();
-      toast(scope === 'pastor' ? '목사님께만 보냈어요.' : (scope === 'sg' ? sgName : SCOPES[scope]) + '에 올렸어요.');
-      location.replace(backTo);
+    var t = $('#wText'), box = $('.wr'); if (!t || !box) return;
+    var shot = null, sgTo = box.dataset.sg, to0 = box.dataset.to;
+    function kind() { return $('#wrKind .on').dataset.v; }
+    function ready() { var ok = !!t.value.trim() || (kind() === 'qt' && !!shot); $('#postBtn').disabled = $('#postBtn2').disabled = !ok; }
+    function applyKind(k) {
+      var r = todayReading && todayReading(), p = r && parseRange(r.text), ref = p ? p.name + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : '';
+      $('#wrExtra').innerHTML = k === 'pray' ? '<div class="sub wr-lb">어떤 기도인가요?</div><div class="chips" id="wrHead" style="margin:0 0 10px;flex-wrap:wrap;overflow:visible">' + HSHOW.map(headOf).map(function (h, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') + '</div>'
+        : k === 'word' ? '<div class="sub wr-lb">마음에 남은 구절</div><input id="wrVerse" maxlength="40" placeholder="예: 요한복음 8:32" value="' + esc(ref) + '" style="margin-bottom:10px">'
+        : '';
+      var ph = { pray: headOf('sorry')[3], word: '이 말씀으로 오늘 무엇을 붙잡을까요?', qt: '말씀 필사, 묵상, 적용, 기도를 자유롭게 적어 보세요. (사진만 올려도 돼요)', group: '교회 식구들과 나누고 싶은 이야기를 적어 보세요.' }[k];
+      t.placeholder = ph;
+      $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt');
+      var sc = sgTo ? [['sg', '👥 ' + sgTo, sgTo + ' 식구만 볼 수 있어요.']] : wScopes(k);
+      var def = sgTo ? 'sg' : k === 'group' ? (to0 === 'group' ? 'group' : 'all') : k === 'qt' ? 'qt' : 'me';
+      if (!sc.some(function (s) { return s[0] === def; })) def = sc[0][0];
+      $('#scopePick').innerHTML = sc.map(function (s) { return '<button type="button" class="chip' + (s[0] === def ? ' on' : '') + '" data-v="' + s[0] + '" data-h="' + esc(s[2]) + '">' + s[1] + '</button>'; }).join('');
+      $('#wrScopeHelp').textContent = sc.filter(function (s) { return s[0] === def; })[0][2];
+      var hp = $('#wrHead'); if (hp) hp.onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; hp.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); t.placeholder = headOf(b.dataset.v)[3]; };
+      ready();
+    }
+    $('#wrKind').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#wrKind').querySelectorAll('.wr-k').forEach(function (c) { c.classList.toggle('on', c === b); }); applyKind(b.dataset.v); };
+    $('#scopePick').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#scopePick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); $('#wrScopeHelp').textContent = b.dataset.h; };
+    $('#wrFile').onchange = function () {
+      var file = this.files && this.files[0]; if (!file) return;
+      $('#wrPrev').textContent = '사진을 줄이는 중…';
+      shrinkPhoto(file, function (url) {
+        if (!url) { $('#wrPrev').textContent = '사진을 읽지 못했어요. 다시 골라 주세요.'; return; }
+        shot = url; $('#wrPrev').innerHTML = '<img src="' + url + '" alt="고른 사진" style="max-width:100%;border-radius:10px"><small>다시 누르면 바꿀 수 있어요</small>'; ready();
+      });
     };
-    t.focus();
+    t.oninput = function () { $('#wCount').textContent = t.value.length; ready(); };
+    function done(msg, url) { toast(msg); if (location.hash === url) route(); else location.replace(url); }
+    function send() {
+      var k = kind(), scope = $('#scopePick .on').dataset.v, v = t.value.trim(), day = dayKey(new Date()), img = (k === 'pray' || k === 'qt') ? (shot || '') : '';
+      if (!v && !(k === 'qt' && shot)) return;
+      if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 정해 주세요.'); return; }
+      var lock = function () { $('#postBtn').disabled = $('#postBtn2').disabled = true; };
+      var fail = function (e) { console.warn(e); $('#postBtn').disabled = $('#postBtn2').disabled = false; toast('올리지 못했어요. 인터넷 연결을 확인해 주세요.'); };
+      var shared = scope === 'pastor' ? '목사님께만 보냈어요 🙏' : scope === 'group' ? '목장 식구들과 나눴어요 🏡' : scope === 'qt' ? '큐티 모임과 나눴어요 📖' : scope === 'sg' ? sgTo + '에 올렸어요' : '교회와 나눴어요 ⛪';
+      if (k === 'pray') {
+        var head = $('#wrHead .on').dataset.v, url = '#/talk/prayer?t=' + scope;
+        if (head === 'thanks') { S.thanksDays = S.thanksDays || {}; S.thanksDays[day] = 1; save(); }
+        if (scope === 'me') { var pl = prayers(); pl.unshift({ id: 'q' + Date.now(), head: head, text: v, at: md(day), day: day, vow: null, img: img }); savePrayers(pl); return done('나만 보는 기도로 저장했어요 🔒', url); }
+        if (CLOUD) { lock(); return YG.addPost({ cat: 'pray', head: head, scope: scope, text: v, vow: null, img: img }).then(function () { done(shared, url); }, fail); }
+        S.posts.unshift({ id: 'p' + Date.now(), cat: 'pray', head: head, img: img, scope: scope, group: scope === 'group' ? S.me.group : undefined, author: S.me.name, text: v, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+        save(); return done(shared, url);
+      }
+      if (k === 'word') {
+        var verse = ($('#wrVerse') || {}).value || '', wurl = '#/talk/bible';
+        if (scope === 'me') { var wl = words(); wl.unshift({ id: 'm' + Date.now(), verse: verse.trim(), text: v, at: md(day) }); saveWords(wl); return done('나만 보는 묵상으로 저장했어요 🔒', wurl); }
+        if (CLOUD) { lock(); return YG.addPost({ cat: 'word', verse: verse.trim(), scope: scope, text: v }).then(function () { done(shared, wurl); }, fail); }
+        S.posts.unshift({ id: 'p' + Date.now(), cat: 'word', verse: verse.trim(), scope: scope, group: scope === 'group' ? S.me.group : undefined, author: S.me.name, text: v, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+        save(); return done(shared, wurl);
+      }
+      if (k === 'qt') {
+        var qurl = '#/talk/bible?s=pil';
+        if (scope === 'me') { var ql = qts(); ql.unshift({ id: 'k' + Date.now(), img: img, text: v, day: day }); if (!saveQts(ql)) { toast('휴대폰 저장 공간이 부족해요. 오래된 「나만 보기」 필사를 지워 주세요.'); return; } return done('오늘 필사를 저장했어요 ✍️', qurl); }
+        if (scope === 'qt' && CLOUD && !S.me.qt) { toast('큐티 모임 식구로 등록되면 나눌 수 있어요. 관리자에게 말씀해 주세요.'); return; }
+        if (CLOUD) { lock(); return YG.addPost({ cat: 'qt', scope: scope, text: v || '오늘의 필사', img: img, qday: day }).then(function () { done(shared, qurl); }, fail); }
+        S.posts.unshift({ id: 'p' + Date.now(), cat: 'qt', scope: scope, author: S.me.name, text: v, img: img, qday: day, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+        save(); return done(shared, qurl);
+      }
+      var gurl = scope === 'group' ? '#/talk/group' : scope === 'sg' ? '#/talk/group?sg=' + encodeURIComponent(sgTo) : '#/talk/church';
+      if (CLOUD) { lock(); return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v }).then(function () { done(shared, gurl); }, fail); }
+      S.posts.unshift({ id: 'p' + Date.now(), cat: 'group', scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgTo : undefined, author: S.me.name, text: v, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+      save(); done(shared, gurl);
+    }
+    $('#postBtn').onclick = $('#postBtn2').onclick = send;
+    applyKind(box.dataset.k);
   }
 
   // 글 상세

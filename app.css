@@ -630,3 +630,16 @@ details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px; }
 .ph-filter { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: .84rem; font-weight: 700; color: #6f6a60; }
 .ph-filter select { flex: 1; font: inherit; font-weight: 700; color: var(--green-d); padding: 9px 12px; border: 1.5px solid #e3ece6; border-radius: 12px; background: #fff; }
 .td-lazy { display: block; width: 100%; border: 0; padding: 0; cursor: pointer; background-size: cover; background-position: center; position: relative; margin-bottom: 8px; } .td-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 58px; height: 40px; border-radius: 12px; background: #e62117; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; } .td-card .player { margin-bottom: 8px; } .td-t { display: block; font-size: .98rem; } .td-more { margin-top: 8px; } button.vrow { font: inherit; text-align: left; background: none; border: 0; width: 100%; cursor: pointer; color: inherit; }
+/* 글쓰기 (2026-12-05) */
+.wr-step { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; margin: 16px 0 8px; }
+.wr-step i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; }
+.wr > .wr-step:first-child { margin-top: 4px; }
+.wr-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wr-k { font: inherit; text-align: left; cursor: pointer; background: #fff; border: 1.5px solid #e3e0d8; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px; color: inherit; }
+.wr-k span { font-size: 1.4rem; line-height: 1.1; } .wr-k b { font-size: .98rem; } .wr-k small { font-size: .74rem; color: #8a8478; line-height: 1.35; word-break: keep-all; }
+.wr-k.on { border-color: var(--green); background: #eef5f0; box-shadow: 0 0 0 2px rgba(47,107,79,.12) inset; }
+.wr-body textarea { width: 100%; min-height: 220px; font: inherit; font-size: 1.02rem; line-height: 1.7; border: 0; background: #fbfaf7; border-radius: 12px; padding: 12px; resize: vertical; box-sizing: border-box; }
+.wr-body input#wrVerse { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid #e3e0d8; border-radius: 10px; }
+.wr-lb { font-weight: 700; font-size: .84rem; margin-bottom: 6px; }
+.wr-body .ph-photo { margin-top: 8px; }
+#wrHead, #scopePick, #psPick, details.ph-dd .ph-pick { padding-left: 0 !important; padding-right: 0 !important; } details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px !important; }
