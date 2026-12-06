@@ -435,7 +435,7 @@
     if (S.cloudError) { shell('서버 연결 안 됨', '<div class="card"><p>' + esc(S.cloudError) + '</p></div>'); return true; }
     if (!S.cloudReady) { shell('불러오는 중', '<div class="card"><p class="empty">서버에서 교회 자료를 불러오는 중이에요…</p></div>'); return true; }
     if (!S.me) {
-      shell('관리자 로그인', '<div class="card" style="max-width:420px"><h2>예그린교회 관리자</h2><p style="color:var(--muted);font-size:14px;margin:-4px 0 14px">앱에 가입한 휴대폰 번호와 숫자 4자리 비밀번호로 들어와요. 담임목사님 · 관리자 · 목자만 열려요.</p>' +
+      shell('관리자 로그인', '<div class="card" style="max-width:420px"><h2>예그린교회 관리자</h2><p style="color:var(--muted);font-size:14px;margin:-4px 0 14px">앱에 가입한 휴대폰 번호와 숫자 4자리 비밀번호로 들어와요. 담임목사님 · 관리자만 열려요.</p>' +
         '<form class="form" id="loginForm"><label class="f">휴대폰 번호<input name="phone" type="tel" inputmode="numeric" autocomplete="username" required placeholder="010-0000-0000"></label>' +
         '<label class="f">비밀번호 (숫자 4자리)<input name="pin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{4}|\\d{6}" autocomplete="current-password" required></label><button class="btn" style="justify-self:start">로그인</button></form>' +
         '<p style="color:var(--muted);font-size:13px;margin-top:12px">아직 가입 전이면 휴대폰에서 예그린 앱으로 먼저 가입해 주세요.</p></div>');
