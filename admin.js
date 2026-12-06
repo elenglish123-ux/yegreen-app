@@ -6,7 +6,7 @@
   var DATA_ROOT = 'https://elenglish123-ux.github.io/yegreen-site/';
   var BULLETINS = window.BULLETINS || [];
   var MEDIA = (window.MEDIA && window.MEDIA.lists) || {};
-  var ROLES = { pastor: '담임목사', admin: '관리자', leader: '목자' };
+  var ROLES = { pastor: '담임목사', admin: '관리자' };   // 목자는 컴퓨터 관리자에서 뺌 (나연 2026-12-06)
   var ROLE_ALL = { pastor: '담임목사', admin: '관리자', leader: '목자', member: '성도' };
   var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기' };
   var MISSIONS = ['인도', '필리핀', '파푸아뉴기니', '일본', '북한', '오픈도어선교회'];
@@ -441,8 +441,8 @@
         '<p style="color:var(--muted);font-size:13px;margin-top:12px">아직 가입 전이면 휴대폰에서 예그린 앱으로 먼저 가입해 주세요.</p></div>');
       return true;
     }
-    if (S.me.missing || !S.me.approved || ['pastor', 'admin', 'leader'].indexOf(S.me.role) < 0) {
-      shell('권한이 없어요', '<div class="card" style="max-width:480px"><p>' + (S.me.missing ? '교인 정보가 없어요.' : !S.me.approved ? '아직 가입 승인 전이에요. 교역자 승인 뒤에 다시 들어와 주세요.' : '관리자 화면은 담임목사님 · 관리자 · 목자만 볼 수 있어요.') + '</p><p style="margin-top:12px"><button class="btn ghost sm" data-logout>다른 번호로 로그인</button></p></div>');
+    if (S.me.missing || !S.me.approved || ['pastor', 'admin'].indexOf(S.me.role) < 0) {
+      shell('권한이 없어요', '<div class="card" style="max-width:480px"><p>' + (S.me.missing ? '교인 정보가 없어요.' : !S.me.approved ? '아직 가입 승인 전이에요. 교역자 승인 뒤에 다시 들어와 주세요.' : '컴퓨터 관리자 화면은 담임목사님 · 관리자만 볼 수 있어요. 목자님은 휴대폰 앱의 목장방과 더보기에서 관리해 주세요.') + '</p><p style="margin-top:12px"><button class="btn ghost sm" data-logout>다른 번호로 로그인</button></p></div>');
       return true;
     }
     return false;
