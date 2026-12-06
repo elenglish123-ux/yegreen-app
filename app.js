@@ -1807,7 +1807,9 @@
     // 맨 위에는 한 줄 띠만 (나연 2026-11-25: 너무 크게 나옴) → 누르면 「나의 기도 챌린지」 현황 화면
     var vowToday = vows.filter(function (x) { var f = vowInfo(x); return f.active && f.todayOn; }).length, vowAct = vows.filter(function (x) { return vowInfo(x).active; }).length;
     var vowCard = vows.length ? '<a class="card vow-band" href="#/talk/prayer?t=ch"><span class="vb-ic">🏁</span><span class="vb-tx"><b>나의 기도 챌린지</b><small>' + vows.length + '개 진행 중 · 오늘 ' + vowToday + '/' + vowAct + ' 체크</small></span>' + (vowToday < vowAct ? '<i class="vb-dot"></i>' : '') + '<span class="vb-go">현황 보기 ›</span></a>' : '';
-    return vowCard + form + tabs +
+    // 위의 챌린지 띠는 빼고(나연 2026-12-06: 두 개라 헷갈림) → 「만들기」 버튼 아래 작은 현황 링크로
+    if (vows.length) form = form.replace('</form>', '<a class="ph-chlink" href="#/talk/prayer?t=ch">🏁 진행 중 ' + vows.length + '개 · 오늘 ' + vowToday + '/' + vowAct + ' 체크 · 현황 보기 ›</a></form>');
+    return form + tabs +
       (tab === 'pastor' && hard ?'<div class="card ph-alert">❗ 「' + HEADS[1][1] + '」 기도가 <b>' + hard + '개</b> 있어요. 먼저 연락해 보세요.</div>' : '') + chips +
       (open.length ? '<div class="sec-title"><b>기도하고 있어요 ' + open.length + '</b></div>' + open.map(item).join('') : '') +
       (open.length ? '' : '<p class="empty">' + empty + '</p>') +

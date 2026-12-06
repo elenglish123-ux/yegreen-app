@@ -658,3 +658,4 @@ details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px; }
 details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.bfold.td-card .jdd-b { padding-top: 12px; }
 .rd-bars { margin-top: 8px; } .rd-bars > summary { cursor: pointer; list-style: none; font-size: .84rem; font-weight: 700; color: var(--green-d); padding: 6px 0; } .rd-bars > summary::-webkit-details-marker { display: none; } .rd-bars > summary::after { content: ' ›'; } .rd-bars[open] > summary::after { content: ' ⌃'; }
 .feed-more > summary { padding: 8px 0 12px; }
+.ph-chlink{display:block;text-align:center;margin-top:8px;font-size:.82rem;font-weight:700;color:#b5542a;text-decoration:none}
