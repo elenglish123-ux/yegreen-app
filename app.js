@@ -2871,6 +2871,7 @@
       default: location.hash = '#/'; return;
     }
     $('#view').innerHTML = html;
+    if (!(CLOUD && !S.cloudReady) && window.hideSplash) window.hideSplash();   // 자료가 다 오면 로고 화면 닫기
     renderTabs(tab);
     if (tab < 0) $('#app').classList.add('no-tabs');
     if (after) after();
