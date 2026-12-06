@@ -643,3 +643,9 @@ details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px; }
 .wr-lb { font-weight: 700; font-size: .84rem; margin-bottom: 6px; }
 .wr-body .ph-photo { margin-top: 8px; }
 #wrHead, #scopePick, #psPick, details.ph-dd .ph-pick { padding-left: 0 !important; padding-right: 0 !important; } details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px !important; }
+
+/* 홈 은혜 바로 쓰기 (2026-12-06) */
+.hero-write { margin: 0 14px 0 16px; border-top: 1px dashed #e6e1d6; padding: 9px 0 13px; } .hero-write .hero-peek { margin: 0 0 8px; padding: 0; border-top: 0; } .hw-t { font-size: .84rem; font-weight: 700; color: var(--green-d); margin-bottom: 7px; }
+#hgForm textarea { width: 100%; min-height: 58px; resize: vertical; font: inherit; font-size: .9rem; border: 1px solid #e2ddd2; border-radius: 12px; padding: 9px 11px; background: #fbfaf6; } #hgForm textarea:focus { outline: none; border-color: var(--green); background: #fff; }
+.hw-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; } .hw-row .chips { flex: 1; min-width: 0; margin: 0; flex-wrap: wrap; overflow: visible; gap: 5px; } .hw-row .chip { padding: 5px 9px; font-size: .76rem; } .hw-row .btn { flex: 0 0 auto; }
+.hw-row .chips { padding: 0; flex-wrap: nowrap; gap: 4px; } .hw-row .chip { padding: 5px 8px; font-size: .74rem; white-space: nowrap; flex: 0 0 auto; } .hw-row .btn { padding: 8px 14px; }

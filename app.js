@@ -289,12 +289,15 @@
     var b = (window.BULLETINS || [])[0]; if (!b) return '';
     return '<a class="hero-grace hero-jubo" href="#/news?tab=jubo"><span class="hg-ico">📰</span><b>' + md(b.date) + '</b><small>주보</small></a>';
   }
-  function homeGracePeek(s) {   // 카드 아래: 가장 최근 은혜 한 줄 미리보기
+  function homeGracePeek(s) {   // 카드 아래: 최근 은혜 한 줄 + 바로 쓰는 창 (나연 2026-12-06 「처음처럼 글 쓰는 창을 바로」)
     if (!s || !S.me || !S.me.approved) return '';
     var g = graceOf(s), last = g.list[0];
-    return '<div class="hero-peekrow"><a class="hero-peek" href="#/sermons?v=' + s.videoId + '&g=1">' + (last
-      ? '<div class="pk-t"><b>' + esc(last.author || '') + '</b> ' + esc(String(last.text || '').replace(/^\(예시\)\s*/, '').slice(0, 80)) + '</div><div class="pk-n">💬 ' + g.people + '명이 은혜를 나눴어요 ›</div>'
-      : '이 설교로 받은 은혜를 처음 나눠 주세요 ✍️') + '</a>' + homeGrace(s) + '</div>';   // 나누기는 아래 줄로 따로 (나연 2026-12-05)
+    return '<div class="hero-write">' + (last
+      ? '<a class="hero-peek" href="#/sermons?v=' + s.videoId + '&g=1"><div class="pk-t"><b>' + esc(last.author || '') + '</b> ' + esc(String(last.text || '').replace(/^\(예시\)\s*/, '').slice(0, 80)) + '</div><div class="pk-n">💬 ' + g.people + '명이 은혜를 나눴어요 ›</div></a>'
+      : '<div class="hw-t">💬 이 설교로 받은 은혜를 처음 나눠 주세요</div>') +
+      '<form id="hgForm" data-vid="' + esc(s.videoId) + '"><textarea name="t" rows="2" maxlength="1000" required placeholder="이 설교로 받은 은혜와 이번 주 적용을 바로 나눠 주세요."></textarea>' +
+      '<div class="hw-row"><div class="chips" id="hgPick">' + WSCOPES.map(function (x) { return '<button type="button" class="chip' + (x[0] === 'all' ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<button class="btn small">나누기</button></div></form></div>';
   }  // 오늘의 신앙 루틴: 각자 고르는 칸 (나연 2026-11-26). 기본 = 성경읽기 · 오늘의 기도 · 이번 주 말씀
   var ROUTINES = [['read', '📖 성경읽기'], ['pray', '🙏 오늘의 기도'], ['sermon', '▶️ 이번 주 말씀'], ['grace', '💬 은혜 나누기'], ['thanks', '🌾 감사 한 가지'], ['pil', '✍️ 필사']];
   function routineOf(id) {
@@ -473,6 +476,11 @@
     return null;
   }
   function bindHome() {
+    var hg = $('#hgForm');
+    if (hg) {
+      $('#hgPick').onclick = function (e) { var c = e.target.closest('[data-v]'); if (!c) return; $('#hgPick').querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x === c); }); };
+      hg.onsubmit = function (e) { e.preventDefault(); var t = hg.t.value.trim(); if (!t) return; postGrace(hg.dataset.vid, $('#hgPick .on').dataset.v, t, hg.querySelector('.btn')); };
+    }
     var re = $('[data-redit]'); if (re) re.onclick = function () { S.routineEdit = !S.routineEdit; save(); route(); };
     document.querySelectorAll('[data-rtog]').forEach(function (b) { b.onclick = function () { var r = myRoutine().slice(), id = b.dataset.rtog, i = r.indexOf(id); if (i >= 0) { if (r.length <= 2) { toast('2개 이상 골라 주세요'); return; } r.splice(i, 1); } else { if (r.length >= 4) { toast('4개까지 고를 수 있어요'); return; } r.push(id); } S.routine = ROUTINES.map(function (x) { return x[0]; }).concat((S.customRoutines || []).map(function (c) { return c.id; })).filter(function (k) { return r.indexOf(k) >= 0; }); save(); route(); }; });
     var rcf = $('#rcForm'); if (rcf) rcf.onsubmit = function (e) { e.preventDefault(); var n = rcf.n.value.trim(); if (!n) return; var r = myRoutine().slice(); if (r.length >= 4) { toast('4개까지 고를 수 있어요. 먼저 하나를 빼 주세요'); return; } S.customRoutines = S.customRoutines || []; var id = 'c' + Date.now(); S.customRoutines.push({ id: id, name: n }); r.push(id); S.routine = r; save(); route(); toast('「' + n + '」 칸을 만들었어요 ✏️'); };
@@ -650,6 +658,14 @@
         '<button class="btn">은혜 나누기</button></form>' +
       (items ? '<div class="gr-list">' + items + '</div>' : '<p class="sub" style="text-align:center;margin:12px 0 2px">아직 나눈 은혜가 없어요. 첫 은혜를 나눠 주세요 🙏</p>') + '</details>';
   }
+  function postGrace(vid, scope, t, btn, after) {
+    if (scope === 'me') { var l = graces(); l.unshift({ id: 'gr' + Date.now(), vid: vid, text: t, at: md(dayKey(new Date())) }); try { localStorage.setItem(GKEY, JSON.stringify(l)); } catch (x) {} toast('나만 보는 은혜로 저장했어요 🔒'); after ? after() : route(); return; }
+    if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
+    var msg = scope === 'group' ? '목장 식구들과 은혜를 나눴어요 🏡' : '교회와 은혜를 나눴어요 ⛪';
+    if (CLOUD) { if (btn) btn.disabled = true; put(YG.addPost({ cat: 'grace', scope: scope, text: t, vid: vid }), msg); return; }
+    S.posts.unshift({ id: 'p' + Date.now(), cat: 'grace', vid: vid, scope: scope, group: scope === 'group' ? S.me.group : undefined, author: S.me.name, text: t, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+    save(); toast(msg); after ? after() : route();
+  }
   function bindGrace() {
     var gbx = $('.grace-box'); if (gbx) gbx.ontoggle = function () { S.graceOpen = gbx.open ? gbx.dataset.gvid : null; save(); };   // 펼친 채로 두기
     var f = $('#grForm'); if (!f) return;
@@ -660,13 +676,7 @@
     f.onsubmit = function (e) {
       e.preventDefault();
       var t = f.t.value.trim(); if (!t) return;
-      var scope = $('#grPick .on').dataset.v;
-      if (scope === 'me') { var l = graces(); l.unshift({ id: 'gr' + Date.now(), vid: vid, text: t, at: md(dayKey(new Date())) }); try { localStorage.setItem(GKEY, JSON.stringify(l)); } catch (x) {} toast('나만 보는 은혜로 저장했어요 🔒'); route(); return; }
-      if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
-      var msg = scope === 'group' ? '목장 식구들과 은혜를 나눴어요 🏡' : '교회와 은혜를 나눴어요 ⛪';
-      if (CLOUD) { f.querySelector('.btn').disabled = true; put(YG.addPost({ cat: 'grace', scope: scope, text: t, vid: vid }), msg); return; }
-      S.posts.unshift({ id: 'p' + Date.now(), cat: 'grace', vid: vid, scope: scope, group: scope === 'group' ? S.me.group : undefined, author: S.me.name, text: t, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
-      save(); toast(msg); route();
+      postGrace(vid, $('#grPick .on').dataset.v, t, f.querySelector('.btn'));
     };
     document.querySelectorAll('[data-gamen]').forEach(function (b) { b.onclick = function () { react(b.dataset.gamen); route(); }; });
     document.querySelectorAll('[data-gdel]').forEach(function (b) {
@@ -1336,7 +1346,8 @@
       t.placeholder = ph;
       $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt');
       var sc = sgTo ? [['sg', '👥 ' + sgTo, sgTo + ' 식구만 볼 수 있어요.']] : wScopes(k);
-      var def = sgTo ? 'sg' : k === 'group' ? (to0 === 'group' ? 'group' : 'all') : k === 'qt' ? 'qt' : 'me';
+      var def = sgTo ? 'sg' : k === 'group' ? (S.me && S.me.group ? 'group' : 'all') :   // 3차 미팅: 목장 이야기가 실수로 교회 전체에 가지 않게 기본은 우리 목장
+ k === 'qt' ? 'qt' : 'me';
       if (!sc.some(function (s) { return s[0] === def; })) def = sc[0][0];
       $('#scopePick').innerHTML = sc.map(function (s) { return '<button type="button" class="chip' + (s[0] === def ? ' on' : '') + '" data-v="' + s[0] + '" data-h="' + esc(s[2]) + '">' + s[1] + '</button>'; }).join('');
       $('#wrScopeHelp').textContent = sc.filter(function (s) { return s[0] === def; })[0][2];
