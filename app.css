@@ -654,3 +654,7 @@ details.ph-dd > .ph-pick, details.ph-dd > #psPick { padding: 0 12px 12px; }
 .news-item.ev-t-special .day { background: #fff1e6; } .news-item.ev-t-special .day b { color: #c9502a; }
 .news-item.ev-t-pray .day { background: #f1ecf8; } .news-item.ev-t-pray .day b { color: #5b4a8a; }
 .news-item.ev-t-meet .day { background: #eaf5ee; } .news-item.ev-t-meet .day b { color: #2f6b4f; }
+/* 성경 탭 접기 (2026-12-06) */
+details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.bfold.td-card .jdd-b { padding-top: 12px; }
+.rd-bars { margin-top: 8px; } .rd-bars > summary { cursor: pointer; list-style: none; font-size: .84rem; font-weight: 700; color: var(--green-d); padding: 6px 0; } .rd-bars > summary::-webkit-details-marker { display: none; } .rd-bars > summary::after { content: ' ›'; } .rd-bars[open] > summary::after { content: ' ⌃'; }
+.feed-more > summary { padding: 8px 0 12px; }

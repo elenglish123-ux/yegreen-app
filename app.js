@@ -417,6 +417,8 @@
     return { name: b[0], code: b[2], from: Number(m[2]), to: Number(m[3] || m[2]) };
   }
   // 폰에서 읽기 편한 개역개정 모바일 페이지(홀리넷). 대한성서공회 페이지는 폰에서 글이 옆으로 잘림
+  // 성경 본문 사이트로 가는 링크는 목사님 의견 들을 때까지 모두 끔 (나연 2026-12-06). 정해지면 true + bibleUrl만 고치기
+  var BIBLE_LINKS = false;
   function bibleUrl(code, chap) {
     var n = BOOKS.map(function (b) { return b[2]; }).indexOf(code) + 1;
     return 'http://www.holybible.or.kr/mobile/B_GAE/cgi/bibleftxt.php?VR=GAE&VL=' + n + '&CN=' + chap + '&CV=99';
@@ -516,7 +518,7 @@
     return '<div class="card jubo-cover"><div class="label">' + md(b.date) + ' 주일 주보' + (b.church && b.church.denom ? ' · ' + esc(b.church.denom) : '') + '</div>' +
         '<div class="jt">' + esc(b.title || '') + '</div>' + (b.titleEn ? '<div class="je">' + esc(b.titleEn) + '</div>' : '') +
         (b.verse ? '<p class="jverse">' + esc(b.verse) + '</p>' : '') +
-        (b.verseRef ? (p ? '<a class="jv" href="' + bibleUrl(p.code, p.from) + '" target="_blank" rel="noopener">📖 ' + esc(b.verseRef) + ' ›</a>' : '<div class="jv">📖 ' + esc(b.verseRef) + '</div>') : '') + '</div>' +
+        (b.verseRef ? (p && BIBLE_LINKS ? '<a class="jv" href="' + bibleUrl(p.code, p.from) + '" target="_blank" rel="noopener">📖 ' + esc(b.verseRef) + ' ›</a>' : '<div class="jv">📖 ' + esc(b.verseRef) + '</div>') : '') + '</div>' +
       // 예배
       A('worship') + sec('⛪ 주일 예배' + (W.times ? ' <small>' + esc(W.times) + '</small>' : ''),
         (order.length ? '<table class="jubo-order">' + order.map(function (o) { return '<tr' + (o.hi ? ' class="hi"' : '') + '><th>' + esc(o.a) + '</th><td>' + esc(o.c || '') + '</td><td class="w">' + esc(o.w || '') + '</td></tr>'; }).join('') + '</table>' : '') +
@@ -618,7 +620,7 @@
     var me = S.me && S.me.approved, out = '<div class="stool-row">';
     if (me) out += '<button class="btn small' + (S.sermonDone && S.sermonDone[cur.videoId] ? '' : ' ghost') + '" data-sdone="' + esc(cur.videoId) + '">' + (S.sermonDone && S.sermonDone[cur.videoId] ? '✓ 이 말씀 들었어요' : '▶️ 다 들었어요') + '</button>';
     var first = String(cur.passage || '').split(/[,·]/)[0].split(':')[0].trim(), pr = first && parseRange(first);
-    if (pr) out += '<a class="btn small ghost" href="' + bibleUrl(pr.code, pr.from) + '" target="_blank" rel="noopener">📖 ' + esc(cur.passage) + ' 읽기</a>';
+    if (pr && BIBLE_LINKS) out += '<a class="btn small ghost" href="' + bibleUrl(pr.code, pr.from) + '" target="_blank" rel="noopener">📖 ' + esc(cur.passage) + ' 읽기</a>';
     out += '</div>';
 
     // 말씀 요약·나눔 질문·나의 설교 노트는 말씀 페이지에서 뺌 (나연 2026-12-05). 요약은 주보에서 봐요
@@ -2086,16 +2088,19 @@
     var rv = MEDIA.reading || []; if (!rv.length) return '';
     var cur = (vid && rv.filter(function (x) { return x.videoId === vid; })[0]) || rv[0];
     function row(i) { return '<button type="button" class="vrow' + (i.videoId === cur.videoId ? ' on' : '') + '" data-rv="' + esc(i.videoId) + '" data-rvt="' + esc(i.title) + '" data-rvs="' + esc([md(i.date), i.passage].filter(Boolean).join(' · ')) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><b>' + esc(i.title) + '</b><div class="sub">' + [md(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></button>'; }
-    return '<div class="card td-card"><div class="sec-title" style="margin:0 0 8px"><b>▶️ 성경통독 영상</b><span class="sub">함께 읽는 진도</span></div>' +
+    return '<details class="card jdd bfold td-card"><summary><h3>▶️ 성경통독 영상<small class="sub">' + esc(cur.title) + '</small></h3></summary><div class="jdd-b">' +
       '<button type="button" class="player td-lazy" id="tdPlayer" data-rv="' + esc(cur.videoId) + '" style="background-image:url(' + thumb(cur.videoId) + ')"><span class="td-play">▶</span></button>' +
       '<b class="td-t" id="tdT">' + esc(cur.title) + '</b><div class="sub" id="tdS" style="font-size:.8rem">' + [md(cur.date), cur.passage].filter(Boolean).map(esc).join(' · ') + '</div>' +
-      (rv.length > 1 ? '<details class="vmore td-more"><summary>지난 통독 영상 ' + (rv.length - 1) + '편</summary><div class="vlist">' + rv.slice(0, 30).map(row).join('') + '</div></details>' : '') + '</div>';
+      (rv.length > 1 ? '<details class="vmore td-more"><summary>지난 통독 영상 ' + (rv.length - 1) + '편</summary><div class="vlist">' + rv.slice(0, 30).map(row).join('') + '</div></details>' : '') + '</div></details>';
   }
   function bibleRoom(q) {   // 성경 탭: 성경읽기(기본) → 필사 (나연 2026-11-25)
     q = q || {};
     var sub = q.s === 'pil' ? 'pil' : 'read';
     return '<div class="seg qt-seg"><a href="#/talk/bible?s=read"' + (sub === 'read' ? ' class="on"' : '') + '>📖 성경읽기</a><a href="#/talk/bible?s=pil"' + (sub === 'pil' ? ' class="on"' : '') + '>✍️ 필사</a></div>' +
       (sub === 'pil' ? qtRoom() : readRoom());
+  }
+  function bfold(title, meta, inner, cls) {   // 성경 탭 접는 칸 (주보 드롭다운과 같은 모양)
+    return '<details class="card jdd bfold' + (cls ? ' ' + cls : '') + '"><summary><h3>' + title + (meta ? '<small class="sub">' + meta + '</small>' : '') + '</h3></summary><div class="jdd-b">' + inner + '</div></details>';
   }
   function readRoom() {
     wordSeed();
@@ -2117,7 +2122,7 @@
     var strip = '';
     if (todayR && missed.length) {
       var mlist = '<details class="miss-list"><summary>밀린 곳 보기</summary>' + missed.map(function (x) {
-        return '<div class="ml-row"><span>' + (x.d.getMonth() + 1) + '/' + x.d.getDate() + ' ' + dayName(x.d) + '</span>' + (x.p ? '<a href="' + bibleUrl(x.p.code, x.p.from) + '" target="_blank" rel="noopener">' + rangeLabel(x.p, x.text) + '</a>' : '<b>' + esc(x.text) + '</b>') +
+        return '<div class="ml-row"><span>' + (x.d.getMonth() + 1) + '/' + x.d.getDate() + ' ' + dayName(x.d) + '</span>' + (x.p && BIBLE_LINKS ? '<a href="' + bibleUrl(x.p.code, x.p.from) + '" target="_blank" rel="noopener">' + rangeLabel(x.p, x.text) + '</a>' : '<b>' + esc(x.text) + '</b>') +
           '<button class="rd-ck" data-readday="' + x.key + '" aria-label="읽었어요"></button></div>'; }).join('') + '</details>';
       strip = '<div class="miss-strip"><div class="ms-h">📌 밀린 곳 <b>' + missed.length + '일</b>' + (catchUp ? ' · 오늘 진도는 ' + rangeLabel(parseRange(todayR.text), todayR.text) : '') + '</div>' +
         (mode ? '<p class="sub">' + (catchUp ? '밀린 곳부터 차례로 읽고 있어요.' : '오늘 진도부터 함께 읽어요. 밀린 곳은 주말에 몰아 읽어도 괜찮아요.') + '</p>' : '<p class="sub">괜찮아요! 어떻게 읽을지 골라 보세요.</p>') +
@@ -2126,7 +2131,7 @@
     }
     // 1) 오늘
     var chips = '';
-    if (p) for (var c = p.from; c <= p.to && c - p.from < 10; c++) chips += '<a class="chip" href="' + bibleUrl(p.code, c) + '" target="_blank" rel="noopener">' + c + '장</a>';
+    if (p && BIBLE_LINKS) for (var c = p.from; c <= p.to && c - p.from < 10; c++) chips += '<a class="chip" href="' + bibleUrl(p.code, c) + '" target="_blank" rel="noopener">' + c + '장</a>';
     var video = r && (r.video || ((MEDIA.reading || []).filter(function (x) { return x.date === today; })[0] || {}).videoId);
     var top = '<div class="card"><div class="sec-title" style="margin:0 0 6px"><b>' + (catchUp ? '📖 이어서 읽을 말씀' : '📖 오늘 읽을 말씀') + '</b><span class="sub">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WEEK[now.getDay()] + '</span></div>' +
       (r ? '<div class="h1" style="font-size:1.35rem;color:var(--green-d)">' + (p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(r.text)) + '</div><div class="sub" style="margin-bottom:10px">' + r.from + '</div>' +
@@ -2134,8 +2139,8 @@
         : '<p class="sub" style="margin:2px 0 10px">이번 주 읽기 진도가 아직 없고, 최근 진도도 다 읽으셨어요 👏 오늘 스스로 읽은 말씀이 있다면 아래 버튼으로 기록해 두세요.</p>') +
       '<div class="row">' +
         (catchUp ? '<button class="btn small" data-readday="' + catchUp + '">이 부분 읽었어요</button>' : '<button class="btn small' + (done ? '' : ' ghost') + '" data-readday="' + today + '">' + (done ? '오늘 읽었어요 ✓' : '오늘 읽었어요') + '</button>') + '</div>' +
-      '<div class="together"><b>' + readCount(done) + '명</b><span>오늘 함께 읽었어요<small>이름 없이 숫자만 보여요' + (CLOUD ? '' : ' · 시안 숫자') + '</small></span></div>' + readBars() +
-      (p ? '<p class="sub" style="margin-top:8px;font-size:.78rem">장을 누르면 개역개정 성경이 열려요.</p>' : '') + '</div>';
+      '<div class="together"><b>' + readCount(done) + '명</b><span>오늘 함께 읽었어요<small>이름 없이 숫자만 보여요' + (CLOUD ? '' : ' · 시안 숫자') + '</small></span></div>' + '<details class="rd-bars"><summary>📊 최근 7일 함께 읽은 수</summary>' + readBars() + '</details>' +
+      (p && BIBLE_LINKS ? '<p class="sub" style="margin-top:8px;font-size:.78rem">장을 누르면 개역개정 성경이 열려요.</p>' : '') + '</div>';
     // 2) 나의 읽기 기록: 연속 · 이번 달 도장
     var y = now.getFullYear(), m = now.getMonth(), last = new Date(y, m + 1, 0).getDate(), first = new Date(y, m, 1).getDay(), monthN = 0, cells = '';
     for (var i = 0; i < first; i++) cells += '<span></span>';
@@ -2145,41 +2150,41 @@
     }
     // 「일 연속」 대신 「이번 주 ○/7일」: 하루 놓쳐도 0이 되지 않게 (나연 2026-11-26)
     var wk1 = readWeek(), wkN = wk1 ? wk1.days.filter(function (x) { return R[x.key]; }).length : 0;
-    var mine = '<div class="card"><div class="sec-title" style="margin:0 0 8px"><b>🌱 나의 읽기 기록</b><span class="sub">' + (m + 1) + '월</span></div>' +
+    var mine = bfold('🌱 나의 읽기 기록', (wk1 && !wk1.current ? '최근 진도' : '이번 주') + ' ' + wkN + '/' + (wk1 ? wk1.days.length : 7) + '일 · ' + (m + 1) + '월 ' + monthN + '일 읽음',
       '<div class="rd-stats"><div><b>' + wkN + '<small>/' + (wk1 ? wk1.days.length : 7) + '</small></b><span>' + (wk1 && !wk1.current ? '최근 진도' : '이번 주') + ' 읽은 날</span></div><div><b>' + monthN + '</b><span>이번 달 읽은 날</span></div></div>' +
       '<div class="rd-month">' + ['일', '월', '화', '수', '목', '금', '토'].map(function (w) { return '<i>' + w + '</i>'; }).join('') + cells + '</div>' +
-      '<p class="sub" style="margin-top:8px;font-size:.76rem">읽은 날에 ✓ 도장이 찍혀요. 기록은 나만 볼 수 있어요.</p></div>';
+      '<p class="sub" style="margin-top:8px;font-size:.76rem">읽은 날에 ✓ 도장이 찍혀요. 기록은 나만 볼 수 있어요.</p>');
     // 3) 이번 주 진도표
     var wk = readWeek(), table = '';
-    if (wk) table = '<div class="card"><div class="sec-title" style="margin:0 0 6px"><b>🗓 ' + (wk.current ? '이번 주 읽기표' : '최근 읽기표') + '</b><span class="sub">' + md(wk.date) + ' 주보</span></div>' +
+    if (wk) table = bfold('🗓 ' + (wk.current ? '이번 주 읽기표' : '최근 읽기표'), md(wk.date) + ' 주보 · ' + wk.days.filter(function (x) { return R[x.key]; }).length + '/' + wk.days.length + '일 읽음', '' +
       (wk.current ? '' : '<p class="sub" style="font-size:.8rem;margin-bottom:6px">이번 주 주보 진도가 아직 없어서 가장 최근 진도를 보여 드려요. 밀린 곳을 읽고 체크해 보세요.</p>') +
       wk.days.map(function (x) {
         var on = !!R[x.key], fut = x.key > today;
         var label = x.p ? esc(x.p.name) + ' ' + x.p.from + (x.p.to > x.p.from ? '-' + x.p.to : '') + '장' : esc(x.text);
         return '<div class="rd-day' + (x.key === today ? ' today' : '') + (on ? ' done' : '') + '"><span class="rd-d">' + WEEK[x.d.getDay()] + '<small>' + (x.d.getMonth() + 1) + '/' + x.d.getDate() + '</small></span>' +
-          (x.p ? '<a class="rd-t" href="' + bibleUrl(x.p.code, x.p.from) + '" target="_blank" rel="noopener">' + label + '</a>' : '<span class="rd-t">' + label + '</span>') +
+          (x.p && BIBLE_LINKS ? '<a class="rd-t" href="' + bibleUrl(x.p.code, x.p.from) + '" target="_blank" rel="noopener">' + label + '</a>' : '<span class="rd-t">' + label + '</span>') +
           '<button class="rd-ck' + (on ? ' on' : '') + '" data-readday="' + x.key + '"' + (fut ? ' disabled' : '') + ' aria-label="' + (on ? '읽음 취소' : '읽었어요') + '">' + (on ? '✓' : '') + '</button></div>';
-      }).join('') + '</div>';
+      }).join(''));
     // 4) 한 줄 묵상
     var ref = p ? p.name + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : '';
-    var form = '<form class="card" id="wordForm" style="display:flex;flex-direction:column;gap:10px"><b>✍️ 오늘의 묵상 한 줄</b>' +
-      '<div class="sub" style="font-size:.84rem;margin-top:-6px">마음에 남은 구절과 오늘 붙잡을 한 가지를 적어 보세요.</div>' +
+    var form = '<details class="card jdd bfold"' + (S.wordOpen ? ' open' : '') + ' id="wordDD"><summary><h3>✍️ 오늘의 묵상 한 줄<small class="sub">마음에 남은 구절과 붙잡을 한 가지</small></h3></summary><div class="jdd-b"><form id="wordForm" style="display:flex;flex-direction:column;gap:10px">' +
       '<input name="v" maxlength="40" placeholder="마음에 남은 구절 (예: 요한복음 8:32)" value="' + esc(ref) + '">' +
       '<textarea name="t" rows="3" maxlength="500" required placeholder="이 말씀으로 오늘 무엇을 붙잡을까요?"></textarea>' +
       '<div class="sub" style="font-weight:700">누구와 나눌까요?</div><div class="chips" id="wsPick" style="margin:0;flex-wrap:wrap;overflow:visible">' + WSCOPES.map(function (s, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ph-help" id="wsHelp">' + WSCOPES[0][2] + '</div>' +
-      '<button class="btn">묵상 남기기</button></form>';
+      '<button class="btn">묵상 남기기</button></form></div></details>';
     // 5) 묵상 모음: 내 것(나만+올린 것) + 목장·교회 묵상
     var server = S.posts.filter(function (x) { return x.cat === 'word' && !x.hidden && canSee(x); });
     var list = words().map(function (x) { return { id: x.id, local: true, mine: true, verse: x.verse, text: x.text, at: x.at, scope: 'me', count: 0 }; })
       .concat(server.map(function (x) { return { id: x.id, mine: !!x.mine, verse: x.verse, text: x.text, at: x.at, scope: x.scope, author: x.author, count: x.count || 0, reacted: !!x.reacted }; }));
-    var feed = list.map(function (x) {
+    var feedOne = function (x) {
       var acts = (!x.mine ? '<button class="btn small' + (x.reacted ? '' : ' ghost') + '" data-wamen="' + x.id + '">🙌 아멘 ' + x.count + '</button>' : '') +
         (x.mine ? '<button class="btn small ghost" data-wdel="' + x.id + '"' + (x.local ? ' data-local="1"' : '') + ' style="flex:0 0 auto">지우기</button>' : '');
       return '<div class="card pray-item"><div class="ph-top">' + (x.verse ? '<span class="ph-head">📖 ' + esc(x.verse) + '</span>' : '') + '<span class="ph-scope">' + wscopeOf(x.scope)[1] + '</span></div>' +
         '<div class="sub" style="font-size:.8rem;margin-top:4px">' + (x.mine ? '나' : esc(x.author || '')) + ' · ' + esc(x.at) + (x.mine && !x.local && x.count ? ' · 🙌 ' + x.count + '명이 아멘했어요' : '') + '</div>' +
         '<p class="text" style="margin:6px 0 8px">' + esc(x.text) + '</p>' + (acts ? '<div class="row">' + acts + '</div>' : '') + '</div>';
-    }).join('');
+    };
+    var feed = list.slice(0, 3).map(feedOne).join('') + (list.length > 3 ? '<details class="ev-more feed-more"><summary>묵상 ' + (list.length - 3) + '개 더 보기</summary>' + list.slice(3).map(feedOne).join('') + '</details>' : '');
     return top + tongdokCard(video) + mine + table + form +
       '<div class="sec-title"><b>💬 함께 나누는 묵상 ' + list.length + '</b></div>' + (feed || '<p class="empty">아직 남긴 묵상이 없어요.</p>');
   }
