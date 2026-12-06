@@ -712,7 +712,9 @@
     if (tab === 'notice') {
       html += bulletinNews().map(function (n, i) {
         var m = (n.t + ' ' + (lines(n.b)[0] || '')).match(/(\d{1,2})월\s?(\d{1,2})일/);   // 카드에 보이는 첫 줄의 날짜만 (아래 줄 날짜로 잘못 표시되던 것 고침)
-        return '<a class="card news-item" href="#/news/' + i + '"><div class="day">' + (m ? '<b>' + m[2] + '</b><small>' + m[1] + '월</small>' : '<b style="font-size:1rem">안내</b>') + '</div><div><b style="font-size:1.02rem">' + inl(n.t) + '</b>' + '<div class="sub">' + esc(lines(n.b)[0] || '') + '</div></div>' +
+        // 날짜 칸 색을 홈 「다가오는 일정」과 같게 (나연 2026-12-06): 기도 = 보라, 날짜 있는 행사·특별 = 주황, 그 밖의 안내 = 초록
+        var nt = /기도/.test(n.t) ? 'pray' : (m || /축제|성탄|부활|추수|연극|행사|수련회|특별|세례|임직|부흥/.test(n.t)) ? 'special' : 'meet';
+        return '<a class="card news-item ev-t-' + nt + '" href="#/news/' + i + '"><div class="day">' + (m ? '<b>' + m[2] + '</b><small>' + m[1] + '월</small>' : '<b style="font-size:1rem">안내</b>') + '</div><div><b style="font-size:1.02rem">' + inl(n.t) + '</b>' + '<div class="sub">' + esc(lines(n.b)[0] || '') + '</div></div>' +
           // 포스터가 있으면 오른쪽에 작은 그림 → 눌러 보게 (나연 2026-11-26)
           (n.poster ? '<span class="news-thumb"><img src="' + esc(DATA_ROOT + n.poster) + '" alt="" loading="lazy"><i>포스터</i></span>' : '') + '</a>';
       }).join('') || '<p class="empty">아직 올라온 소식이 없어요.</p>';
