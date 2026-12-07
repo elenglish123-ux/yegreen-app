@@ -842,7 +842,7 @@
     if (p.hidden) return '<div class="card sub">신고되어 운영자 확인을 기다리는 글이에요.</div>';
     return '<a class="card post' + (clamp ? ' clamp' : '') + (p.notice ? ' green pin' : '') + '" href="#/post/' + p.id + '">' +
       (p.notice ? '<span class="tag" style="background:#fff">📌 공지</span> <b>' + esc(p.text.split('.')[0]) + '</b><p class="sub" style="color:#55705f;margin-top:4px">' + esc(p.text) + '</p>' :
-      '<div class="who">' + av(p.author) + '<div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
+      '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
       '<p class="text">' + esc(p.text) + '</p>' + (p.img ? '<img class="post-img" src="' + p.img + '" alt="" loading="lazy">' : '') +
       '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
   }
@@ -1041,7 +1041,7 @@
   // ================= 소모임 (나연 2026-11-27) =================
   // 목장과 따로 여러 개에 들 수 있는 모임: 새신자반 · 목자학교 · 여선교회 등. 교회(관리자)가 만들고 식구를 넣음.
   // 소모임방: 소개 · 교육 영상(보고 나서 질문에 답하기) · 소모임 나눔. 답변은 쓴 사람 · 담당자 · 목사님/관리자만 봐요.
-  var SG_KINDS = [['newcomer', '🌱', '새신자'], ['school', '📚', '양육·훈련'], ['committee', '📋', '위원회'], ['dept', '🏛', '부서'], ['sunday', '🧒', '주일학교'], ['mission', '🙌', '선교회'], ['etc', '👥', '기타 모임']];
+  var SG_KINDS = [['newcomer', '🌱', '새신자'], ['school', '📚', '양육·훈련'], ['committee', '📋', '위원회'], ['dept', '🏛', '부서'], ['sunday', '🧒', '주일학교'], ['mission', '🙌', '선교회'], ['qt', '📖', '큐티'], ['etc', '👥', '기타 모임']];
   function sgKind(k) { return SG_KINDS.filter(function (x) { return x[0] === k; })[0] || SG_KINDS[SG_KINDS.length - 1]; }
   function sgSeed() {   // 시안 예시 (실제 서버에서는 관리자가 만든 것만)
     if (CLOUD) { S.sgroups = S.sgroups || []; S.lessons = S.lessons || []; S.answers = S.answers || []; return; }
@@ -1416,11 +1416,11 @@
     if (!p || !S.me || !S.me.approved || !canSee(p)) return '<p class="empty">글을 찾을 수 없어요.</p>';
     $('#app').classList.add('no-tabs');
     return '<div class="card post">' + (p.notice ? '<span class="tag">📌 공지</span>' :
-        '<div class="who">' + av(p.author, 44) + '<div><b>' + esc(p.author) + ' <span class="tag">' + CATS[p.cat] + '</span> <span class="tag gold">' + SCOPES[p.scope] + '</span></b><div class="sub">' + esc(p.at) + '</div></div></div>') +
+        '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + CATS[p.cat] + '</span> <span class="tag gold">' + SCOPES[p.scope] + '</span></b><div class="sub">' + esc(p.at) + '</div></div></div>') +
         '<p class="text" style="font-size:1.06rem">' + esc(p.text) + '</p>' +
         (p.notice ? '' : '<button class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '" style="font-size:.95rem;padding:7px 15px">' + (p.cat === 'pray' ? '🙏 기도했어요' : '🙌 아멘') + ' ' + p.count + '</button>') + '</div>' +
       '<div class="card"><div class="sub" style="font-weight:800">댓글 ' + p.comments.length + '</div>' +
-        (p.comments.map(function (c) { return '<div class="comment">' + av(c.author) + '<div><b style="font-size:.9rem">' + esc(c.author) + '</b><div>' + esc(c.text) + '</div></div></div>'; }).join('') || '<p class="sub" style="padding:10px 0">첫 댓글을 남겨 보세요.</p>') + '</div>' +
+        (p.comments.map(function (c) { return '<div class="comment"><div><b style="font-size:.9rem">' + esc(c.author) + '</b><div>' + esc(c.text) + '</div></div></div>'; }).join('') || '<p class="sub" style="padding:10px 0">첫 댓글을 남겨 보세요.</p>') + '</div>' +
       '<div style="height:70px"></div>' +
       '<form class="comment-bar" id="cForm"><input maxlength="300" placeholder="따뜻한 한마디를 남겨 주세요" aria-label="댓글"><button>등록</button></form>';
   }
