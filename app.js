@@ -842,7 +842,7 @@
     if (p.hidden) return '<div class="card sub">신고되어 운영자 확인을 기다리는 글이에요.</div>';
     return '<a class="card post' + (clamp ? ' clamp' : '') + (p.notice ? ' green pin' : '') + '" href="#/post/' + p.id + '">' +
       (p.notice ? '<span class="tag" style="background:#fff">📌 공지</span> <b>' + esc(p.text.split('.')[0]) + '</b><p class="sub" style="color:#55705f;margin-top:4px">' + esc(p.text) + '</p>' :
-      '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
+      '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : p.scope === 'sg' && p.cat === 'group' ? (function (g) { var K = sgKind(g && g.kind); return K[1] + ' ' + (K[0] === 'etc' ? '소모임' : K[2]); })(sgOf(p.group)) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
       '<p class="text">' + esc(p.text) + '</p>' + (p.img ? '<img class="post-img" src="' + p.img + '" alt="" loading="lazy">' : '') +
       '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
   }
@@ -1340,7 +1340,7 @@
     var t = $('#wText'), box = $('.wr'); if (!t || !box) return;
     var shot = null, sgTo = box.dataset.sg, to0 = box.dataset.to;
     function kind() { return $('#wrKind .on').dataset.v; }
-    function ready() { var ok = !!t.value.trim() || (kind() === 'qt' && !!shot); $('#postBtn').disabled = $('#postBtn2').disabled = !ok; }
+    function ready() { var ok = !!t.value.trim() || ((kind() === 'qt' || sgTo) && !!shot); $('#postBtn').disabled = $('#postBtn2').disabled = !ok; }
     function applyKind(k) {
       var r = todayReading && todayReading(), p = r && parseRange(r.text), ref = p ? p.name + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : '';
       $('#wrExtra').innerHTML = k === 'pray' ? '<div class="sub wr-lb">어떤 기도인가요?</div><div class="chips" id="wrHead" style="margin:0 0 10px;flex-wrap:wrap;overflow:visible">' + HSHOW.map(headOf).map(function (h, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') + '</div>'
@@ -1348,7 +1348,8 @@
         : '';
       var ph = { pray: headOf('sorry')[3], word: '이 말씀으로 오늘 무엇을 붙잡을까요?', qt: '말씀 필사, 묵상, 적용, 기도를 자유롭게 적어 보세요. (사진만 올려도 돼요)', group: '교회 식구들과 나누고 싶은 이야기를 적어 보세요.' }[k];
       t.placeholder = ph;
-      $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt');
+      $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt' || sgTo);   // 소모임(큐티방 등)도 사진 (나연 2026-12-08)
+      var mx = k === 'qt' ? 3000 : 1000; t.maxLength = mx; $('#wCount').parentNode.lastChild.textContent = ' / ' + mx;   // 서버 글자 수 한도와 맞춤
       var sc = sgTo ? [['sg', '👥 ' + sgTo, sgTo + ' 식구만 볼 수 있어요.']] : wScopes(k);
       var def = sgTo ? 'sg' : k === 'group' ? (S.me && S.me.group ? 'group' : 'all') :   // 3차 미팅: 목장 이야기가 실수로 교회 전체에 가지 않게 기본은 우리 목장
  k === 'qt' ? 'qt' : 'me';
@@ -1371,8 +1372,8 @@
     t.oninput = function () { $('#wCount').textContent = t.value.length; ready(); };
     function done(msg, url) { toast(msg); if (location.hash === url) route(); else location.replace(url); }
     function send() {
-      var k = kind(), scope = $('#scopePick .on').dataset.v, v = t.value.trim(), day = dayKey(new Date()), img = (k === 'pray' || k === 'qt') ? (shot || '') : '';
-      if (!v && !(k === 'qt' && shot)) return;
+      var k = kind(), scope = $('#scopePick .on').dataset.v, v = t.value.trim(), day = dayKey(new Date()), img = (k === 'pray' || k === 'qt' || sgTo) ? (shot || '') : '';
+      if (!v && !((k === 'qt' || sgTo) && shot)) return;
       if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 정해 주세요.'); return; }
       var lock = function () { $('#postBtn').disabled = $('#postBtn2').disabled = true; };
       var fail = function (e) { console.warn(e); $('#postBtn').disabled = $('#postBtn2').disabled = false; toast('올리지 못했어요. 인터넷 연결을 확인해 주세요.'); };
@@ -1401,8 +1402,8 @@
         save(); return done(shared, qurl);
       }
       var gurl = scope === 'group' ? '#/talk/group' : scope === 'sg' ? '#/talk/group?sg=' + encodeURIComponent(sgTo) : '#/talk/church';
-      if (CLOUD) { lock(); return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v }).then(function () { done(shared, gurl); }, fail); }
-      S.posts.unshift({ id: 'p' + Date.now(), cat: 'group', scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgTo : undefined, author: S.me.name, text: v, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+      if (CLOUD) { lock(); return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v, img: img }).then(function () { done(shared, gurl); }, fail); }
+      S.posts.unshift({ id: 'p' + Date.now(), cat: 'group', scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgTo : undefined, author: S.me.name, text: v, img: img, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
       save(); done(shared, gurl);
     }
     $('#postBtn').onclick = $('#postBtn2').onclick = send;
