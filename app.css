@@ -672,3 +672,11 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .hg-serve { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: .76rem; color: #6b6b6b; font-style: normal; }
 .hg-serve b { width: 100%; font-size: .78rem; color: #a07d2c; }
 .hg-serve strong { color: var(--green-d); }
+/* 교회 섬김 일정표 (2026-12-10) */
+.serve-t { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .82rem; }
+.serve-t th, .serve-t td { padding: 7px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.serve-t tr:first-child th { border-top: 0; font-size: .74rem; color: #888; font-weight: 700; }
+.serve-t th { white-space: nowrap; width: 58px; }
+.serve-t th small { display: block; font-size: .66rem; color: #a07d2c; }
+.serve-t tr.now { background: #fbf6ea; }
+.serve-t strong { color: var(--green-d); }

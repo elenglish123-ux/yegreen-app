@@ -402,7 +402,7 @@
   }
   function homeGroup() {   // 우리 목장 한 줄 (+ 목자님: 기도제목 안 올렸으면 알림)
     if (!S.me || !S.me.approved) return '';
-    if (!S.me.group) { var sv = homeServeLine(); return sv ? '<a class="card home-group" href="#/news?tab=jubo"><span class="hg-ic">🤝</span><span class="hg-tx">' + sv + '</span><span class="hj-go">›</span></a>' : ''; }   // 목장 없는 분도 이번 주 섬김은 보이게
+    if (!S.me.group) { var sv = homeServeLine(); return sv ? '<a class="card home-group" href="#/talk/group"><span class="hg-ic">🍽</span><span class="hg-tx">' + sv.replace('<b>🍽 ', '<b>') + '</span><span class="hj-go">›</span></a>' : ''; }   // 목장 없는 분도 이번 주 섬김은 보이게
     var dg = !CLOUD && demoGroup(S.me.group);
     var meet = CLOUD ? (S.meeting && S.meeting.text) : (S.meeting && S.meeting.custom ? S.meeting.text : dg ? dg.meet : '');
     var lead = amLeaderOf(S.me.group) && (CLOUD || !!dg);
@@ -1024,19 +1024,19 @@
   function groupRoom(q) { return sgChips(q) + (q.sg != null ? (q.sg ? sgRoom(q.sg) : sgList()) : groupRoom0(q)); }   // 소모임 (2026-11-27)
   function groupRoom0(q) {
     if (!S.me.group && CLOUD) {
-      return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">🏠</div><div class="h2">아직 목장이 정해지지 않았어요</div><p class="sub" style="margin-top:6px">' + APPROVER + '가 목장을 정해 드리면 이곳에서 목장 식구들과 나눌 수 있어요.</p></div>';
+      return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">🏠</div><div class="h2">아직 목장이 정해지지 않았어요</div><p class="sub" style="margin-top:6px">' + APPROVER + '가 목장을 정해 드리면 이곳에서 목장 식구들과 나눌 수 있어요.</p></div>' + serveTable('');   // 목장 없어도 교회 섬김 일정은 보이게
     }
     if (CLOUD) return cloudGroupRoom(q);
     if (!S.me.group) {
       return '<div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="h2">목장을 골라 들어가 보세요</div><p class="sub">실제로는 교회가 목장을 정해 드려요. 시안에서는 예시 목장 10곳 중 하나를 눌러 둘러볼 수 있어요.</p>' +
-        '<div class="gpick">' + DEMO_GROUPS.map(function (g) { return '<button class="gpick-b" data-pickg="' + esc(g.name) + '"><b>🏡 ' + esc(g.name) + '</b><span>목자 ' + esc(g.leader) + ' · ' + (g.members.length + 1) + '명</span><small>' + esc(g.meet) + '</small></button>'; }).join('') + '</div></div>';
+        '<div class="gpick">' + DEMO_GROUPS.map(function (g) { return '<button class="gpick-b" data-pickg="' + esc(g.name) + '"><b>🏡 ' + esc(g.name) + '</b><span>목자 ' + esc(g.leader) + ' · ' + (g.members.length + 1) + '명</span><small>' + esc(g.meet) + '</small></button>'; }).join('') + '</div></div>' + serveTable('');
     }
     var dg = demoGroup(S.me.group) || { leader: '예시 목자', meet: S.meeting.text, members: ['예시 식구 1', '예시 식구 2', '예시 식구 3'] };
     var m = S.meeting, going = m.going, meetText = m.custom ? m.text : '이번 주 ' + dg.meet;
     var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && canSee(p); });   // 목장 기도제목은 위 카드에서만
     var members = [dg.leader + ' (목자)', S.me.name].concat(dg.members);
     return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장 · 예시</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">목자 ' + esc(dg.leader) + ' · 식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div>' +
-        '<button class="gpick-leave" data-leaveg>다른 목장 둘러보기 ›</button></div>' + serveCard(S.me.group) +
+        '<button class="gpick-leave" data-leaveg>다른 목장 둘러보기 ›</button></div>' + serveCard(S.me.group) + serveTable(S.me.group) +
       gpCard(S.me.group, [dg.leader].concat(S.me.name && S.me.name !== dg.leader ? [S.me.name] : [], dg.members), q, dg.leader) +   // 목자님 줄도 맨 앞에
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div><b style="font-size:1.05rem">' + esc(meetText) + '</b>' +
         '<div class="row" style="margin-top:10px"><button class="btn small' + (going === true ? '' : ' ghost') + '" data-rsvp="yes">참석' + (going === true ? ' ✓' : '') + '</button><button class="btn small' + (going === false ? '' : ' ghost') + '" data-rsvp="no">불참' + (going === false ? ' ✓' : '') + '</button></div>' +
@@ -1065,6 +1065,27 @@
     return out.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
   }
   function daysTo(k) { return Math.round((new Date(k + 'T00:00:00') - new Date(dayKey(new Date()) + 'T00:00:00')) / 864e5); }
+  // 교회 섬김 일정표: 다가오는 주일마다 청소·식사/설거지 목장 (모든 교인, 내 목장은 굵게) (나연 2026-12-10)
+  function serveTable(group) {
+    var today = dayKey(new Date()), covered = {}, weeks = [], mine = gKey(group);
+    BULLETINS.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (b) {
+      var dates = {};
+      (b.serve || []).forEach(function (s, i) {
+        var d = new Date(b.date + 'T00:00:00'); d.setDate(d.getDate() + 7 * i); var k = dayKey(d);
+        dates[k] = 1; if (k < today || covered[k]) return;
+        weeks.push({ day: k, s: s });
+      });
+      Object.keys(dates).forEach(function (k) { covered[k] = 1; });
+    });
+    if (!weeks.length) return '';
+    weeks.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
+    var cell = function (v) { return String(v || '').split(/\n|,|·/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '섬김이'; })
+      .map(function (n) { var t = esc(n.replace(/목장$/, '')); return mine && gKey(n) === mine ? '<strong>' + t + '</strong>' : t; }).join('<br>') || '-'; };
+    return '<details class="card serve-card"' + (group ? '' : ' open') + '><summary style="cursor:pointer;font-weight:800">📅 교회 섬김 일정 <span class="sub" style="font-weight:400">· 주보 섬김 안내</span></summary>' +
+      '<table class="serve-t"><tr><th>주일</th><th>청소</th><th>식사·설거지</th></tr>' +
+      weeks.map(function (w) { var n = daysTo(w.day); return '<tr' + (n <= 6 ? ' class="now"' : '') + '><th>' + md(w.day).replace('월 ', '/').replace('일', '') + (n <= 6 ? '<small>이번 주</small>' : '') + '</th><td>' + cell(w.s.c) + '</td><td>' + cell(w.s.m) + '</td></tr>'; }).join('') +
+      '</table>' + (mine ? '<p class="sub" style="font-size:.74rem;margin-top:6px">굵은 글씨가 우리 목장이에요.</p>' : '') + '</details>';
+  }
   function serveCard(group) {
     var L = serveDuties(group); if (!L.length) return '';
     return '<div class="card serve-card"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">🍽 우리 목장 섬김 · 주보 섬김 안내</div>' +
@@ -1089,7 +1110,7 @@
     var members = S.groupMembers || [];
     var leaderName = (members.filter(function (x) { return x.role === 'leader'; })[0] || {}).name || ((S.groups || []).filter(function (g) { return g.name === S.me.group; })[0] || {}).leader || '';
     var amLeader = S.me.role !== 'member';
-    return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">' + (leaderName ? '목자 ' + esc(leaderName) + ' · ' : '') + '식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div></div>' + serveCard(S.me.group) +
+    return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">' + (leaderName ? '목자 ' + esc(leaderName) + ' · ' : '') + '식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div></div>' + serveCard(S.me.group) + serveTable(S.me.group) +
       gpCard(S.me.group, (function (ns) { return leaderName && ns.indexOf(leaderName) >= 0 ? [leaderName].concat(ns.filter(function (n) { return n !== leaderName; })) : ns; })(members.map(function (x) { return x.name; })), q, leaderName) +
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div>' +
         (m.text ? '<b style="font-size:1.05rem">' + esc(m.text) + '</b>' +
