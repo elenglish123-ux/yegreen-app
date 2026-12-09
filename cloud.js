@@ -246,22 +246,23 @@
   var A = null, S = null, render = null, onNotice = null;
   var uid = null, member = null, subs = [], cache = {}, memberSub = null, firstNotices = true, seenNotice = {};
   var key = '';   // 지금 구독 묶음(역할·목장)이 바뀌었는지 보는 열쇠
+  var leadKey = '', leadSubs = [];   // 담당자인데 식구 칸엔 없는 소모임 구독 (2026-12-09)
 
   function isStaff() { return member && member.status === 'approved' && (member.role === 'admin' || member.role === 'pastor'); }
   function isLeader() { return member && member.status === 'approved' && (member.role === 'leader' || isStaff()); }
-  function unsubAll() { subs.forEach(function (u) { try { u(); } catch (e) {} }); subs = []; cache = {}; }
+  function unsubAll() { subs.concat(leadSubs).forEach(function (u) { try { u(); } catch (e) {} }); subs = []; leadSubs = []; leadKey = ''; cache = {}; }
   function fail(where) { return function (e) { console.warn('[서버]', where, e); if (YG.onError) YG.onError(where, e); }; }
   function sub(name, col, filters) { subs.push(A.watch(col, filters, function (list) { cache[name] = list; rebuild(); }, fail(name))); }
   function subDoc(name, col, id) { subs.push(A.watchDoc(col, id, function (d) { cache[name] = d; rebuild(); }, fail(name))); }
 
   function resubscribe() {
-    var k = member && member.status === 'approved' ? [member.role, member.group, (member.sgs || []).join(',')].join('|') : '';
+    var k = member && member.status === 'approved' ? [member.role, member.group, (member.sgs || []).join(','), member.qt ? 'qt' : ''].join('|') : '';
     if (k === key) return rebuild();
     key = k; unsubAll(); firstNotices = true;
     if (!k) return rebuild();
     var g = member.group || '';
     if (isStaff()) sub('posts', 'posts', []);
-    else { sub('postsAll', 'posts', [['scope', '==', 'all']]); if (g) sub('postsGroup', 'posts', [['scope', '==', 'group'], ['group', '==', g]]); }
+    else { sub('postsAll', 'posts', [['scope', '==', 'all']]); if (g) sub('postsGroup', 'posts', [['scope', '==', 'group'], ['group', '==', g]]); if (member.qt) sub('postsQt', 'posts', [['scope', '==', 'qt']]); }   // 큐티 모임 글 (2026-12-09)
     if (member.role === 'pastor') sub('notes', 'pastorNotes', []); else sub('notes', 'pastorNotes', [['uid', '==', uid]]);
     sub('mission', 'missionNews', []);
     sub('family', 'family', []);   // 교우 동정 (2026-11-26)
@@ -308,16 +309,25 @@
       S.adminRole = S.admin ? member.role : 'member';
     }
     if (!key) { S.cloudReady = true; render(); return; }
-    var posts = [].concat(cache.posts || [], cache.postsAll || [], cache.postsGroup || [], cache.postsSg || []).map(function (d) { return mapPost(d, 'posts'); })
+    var posts = [].concat(cache.posts || [], cache.postsAll || [], cache.postsGroup || [], cache.postsSg || [], cache.postsLead || []).map(function (d) { return mapPost(d, 'posts'); })
       .concat((cache.notes || []).map(function (d) { return mapPost(d, 'pastorNotes'); }));
     var seen = {};
     S.posts = posts.filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; }).sort(byTs);
     S.family = (cache.family || []).slice();
     S.sgroups = (cache.sgroups || []).map(function (g) { return { id: g.id, name: g.name || g.id, kind: g.kind || 'etc', desc: g.desc || '', leader: g.leader || '', leaderUid: g.leaderUid || '', names: g.names || [] }; })
       .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    S.lessons = (cache.lessons || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: l.url || '', note: l.note || '', qs: l.qs || [] }; });
+    S.lessons = (cache.lessons || []).concat(cache.lessonsLead || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: l.url || '', note: l.note || '', qs: l.qs || [] }; });
     var leadSg = S.sgroups.filter(function (g) { return g.leaderUid === uid; }).map(function (g) { return g.name; });
-    S.answers = (cache.answers || []).filter(function (a) { return isStaff() || a.uid === uid || leadSg.indexOf(a.sg) >= 0; })
+    // 담당자는 식구로 체크 안 돼 있어도 그 소모임에 들어가게 (2026-12-09)
+    var extra = isStaff() ? [] : leadSg.filter(function (n) { return (member.sgs || []).indexOf(n) < 0; });
+    if (S.me) S.me.sgs = (member.sgs || []).concat(extra);
+    if (extra.join(',') !== leadKey) {
+      leadKey = extra.join(','); leadSubs.forEach(function (u) { try { u(); } catch (e) {} }); leadSubs = []; delete cache.postsLead; delete cache.lessonsLead; delete cache.answersLead;
+      if (extra.length) [['postsLead', 'posts', [['scope', '==', 'sg'], ['group', 'in', extra]]], ['lessonsLead', 'lessons', [['sg', 'in', extra]]], ['answersLead', 'answers', [['sg', 'in', extra]]]].forEach(function (x) {
+        leadSubs.push(A.watch(x[1], x[2], function (list) { cache[x[0]] = list; rebuild(); }, fail(x[0])));
+      });
+    }
+    S.answers = (cache.answers || []).concat(cache.answersLead || []).filter(function (a) { return isStaff() || a.uid === uid || leadSg.indexOf(a.sg) >= 0; })
       .map(function (a) { return { id: a.id, sg: a.sg, lesson: a.lesson, uid: a.uid, name: a.name || '', watched: !!a.watched, a: a.a || [], at: rel(a.ts), reply: a.reply || '', replyBy: a.replyBy || '' }; });
     S.missionNews = (cache.mission || []).slice().sort(byTs).map(function (n) { n.at = n.at || rel(n.ts); return n; });
     var ms = cache.members || cache.groupMembers || [];

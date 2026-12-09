@@ -1,5 +1,9 @@
 // 앱 서비스워커: 항상 최신 내용을 먼저 받고, 안 되면 저장본을 보여 줌
-const CACHE = 'yegreen-app-v2';
+const CACHE = 'yegreen-app-v3';
+// 2026-12-09: 서버(수파베이스) 응답은 저장하지 않음 — 교인 글이 휴대폰 저장소에 남지 않게. 예전 저장본은 지움
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+});
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'app.css', 'app.js', 'manifest.json', 'logo-mark.svg', 'icon-192.png', 'icon-512.png'])));
@@ -7,6 +11,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;   // 다른 곳(서버·유튜브 등)은 그냥 통과
   e.respondWith(
     fetch(e.request)
       .then((res) => {

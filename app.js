@@ -20,7 +20,7 @@
     ['인도', '선교사 후원'], ['필리핀', '선교사 후원'], ['파푸아뉴기니', '선교사 후원'], ['일본', '선교사 후원'],
     ['북한', '한국성결교회와 협력'], ['오픈도어선교회', '박해받는 교회 후원'],
   ];
-  var SCOPES = { pastor: '목사님께만', group: '우리 목장', all: '교회 전체', me: '나만 보기' };
+  var SCOPES = { pastor: '목사님께만', group: '우리 목장', all: '교회 전체', me: '나만 보기', qt: '큐티 모임', sg: '소모임' };
   var ALERT_KINDS = [['notice', '교회 공지'], ['event', '예배·행사 안내'], ['sermon', '새 설교'], ['talk', '나눔 댓글 · 새 기도제목'], ['group', '목장 공지 · 모임']];
   var COLORS = ['#7ab648', '#2b86c5', '#c9a45c', '#d9776a', '#8a6fc4', '#3f9e8f'];
 
@@ -840,11 +840,11 @@
   }
   function postCard(p, clamp) {
     if (p.hidden) return '<div class="card sub">신고되어 운영자 확인을 기다리는 글이에요.</div>';
-    return '<a class="card post' + (clamp ? ' clamp' : '') + (p.notice ? ' green pin' : '') + '" href="#/post/' + p.id + '">' +
+    return '<a class="card post' + (clamp ? ' clamp' : '') + (p.notice ? ' green pin' : '') + '" href="#/post/' + esc(p.id) + '">' +
       (p.notice ? '<span class="tag" style="background:#fff">📌 공지</span> <b>' + esc(p.text.split('.')[0]) + '</b><p class="sub" style="color:#55705f;margin-top:4px">' + esc(p.text) + '</p>' :
       '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : p.scope === 'sg' && p.cat === 'group' ? (function (g) { var K = sgKind(g && g.kind); return K[1] + ' ' + (K[0] === 'etc' ? '소모임' : K[2]); })(sgOf(p.group)) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
-      '<p class="text">' + esc(p.text) + '</p>' + (p.img ? '<img class="post-img" src="' + p.img + '" alt="" loading="lazy">' : '') +
-      '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
+      '<p class="text">' + esc(p.text) + '</p>' + (p.img ? '<img class="post-img" src="' + esc(p.img) + '" alt="" loading="lazy">' : '') +
+      '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
   }
   function segs(on) {
     return '<div class="seg">' + [['church', '교회 나눔'], ['group', '목장방'], ['prayer', '기도'], ['bible', '성경']]   /* 기도 공간 → 기도, 성경과 자리 바꿈 (나연 2026-12-05) */.map(function (s) { return '<a href="#/talk/' + s[0] + '"' + (s[0] === on ? ' class="on"' : '') + '>' + s[1] + '</a>'; }).join('') + '</div>';
@@ -895,7 +895,7 @@
     save();
   }
   function gpList(p) {
-    return (p.img ? '<img class="qt-img pr-img" src="' + p.img + '" alt="목장 기도제목 사진" data-qtview="1">' : '') +
+    return (p.img ? '<img class="qt-img pr-img" src="' + esc(p.img) + '" alt="목장 기도제목 사진" data-qtview="1">' : '') +
       ((p.items || []).filter(function (x) { return x.t; }).length ? '<ol class="gp-list">' + p.items.filter(function (x) { return x.t; }).map(function (x) { return '<li><b>' + esc(x.n) + (p.lead && x.n === p.lead ? '<em class="gp-lead">목자</em>' : '') + '</b><span>' + esc(x.t) + '</span></li>'; }).join('') + '</ol>' : '') +
       (p.common ? '<div class="gp-common"><b>🏡 목장 함께</b> ' + esc(p.common) + '</div>' : '');
   }
@@ -1417,9 +1417,10 @@
     if (!p || !S.me || !S.me.approved || !canSee(p)) return '<p class="empty">글을 찾을 수 없어요.</p>';
     $('#app').classList.add('no-tabs');
     return '<div class="card post">' + (p.notice ? '<span class="tag">📌 공지</span>' :
-        '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + CATS[p.cat] + '</span> <span class="tag gold">' + SCOPES[p.scope] + '</span></b><div class="sub">' + esc(p.at) + '</div></div></div>') +
-        '<p class="text" style="font-size:1.06rem">' + esc(p.text) + '</p>' +
-        (p.notice ? '' : '<button class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + p.id + '" style="font-size:.95rem;padding:7px 15px">' + (p.cat === 'pray' ? '🙏 기도했어요' : '🙌 아멘') + ' ' + p.count + '</button>') + '</div>' +
+        '<div class="who"><div><b>' + esc(p.author) + (p.scope === 'sg' ? '' : ' <span class="tag">' + (CATS[p.cat] || '') + '</span>') + ' <span class="tag gold">' + esc(p.scope === 'sg' && p.group ? p.group : SCOPES[p.scope] || '') + '</span></b><div class="sub">' + esc(p.at) + '</div></div></div>') +
+        (p.img ? '<img class="qt-img" src="' + esc(p.img) + '" alt="올린 사진" style="width:100%;border-radius:12px;margin:8px 0">' : '') +   // 사진 글 (2026-12-09)
+        (p.text ? '<p class="text" style="font-size:1.06rem">' + esc(p.text) + '</p>' : '') +
+        (p.notice || (p.scope === 'pastor' && p.mine) ? '' : '<button class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '" style="font-size:.95rem;padding:7px 15px">' + (p.cat === 'pray' ? '🙏 기도했어요' : '🙌 아멘') + ' ' + p.count + '</button>') + '</div>' +
       '<div class="card"><div class="sub" style="font-weight:800">댓글 ' + p.comments.length + '</div>' +
         (p.comments.map(function (c) { return '<div class="comment"><div><b style="font-size:.9rem">' + esc(c.author) + '</b><div>' + esc(c.text) + '</div></div></div>'; }).join('') || '<p class="sub" style="padding:10px 0">첫 댓글을 남겨 보세요.</p>') + '</div>' +
       '<div style="height:70px"></div>' +
@@ -1734,7 +1735,7 @@
       return '<div class="card pray-item' + (x.done ? ' done' : '') + (x.head === 'hard' && tab === 'pastor' && isPastor && !x.mine ? ' hard' : '') + '">' +
         '<div class="ph-top">' + (h ? '<span class="ph-head">' + h[2] + ' ' + esc(h[1]) + '</span>' : '') + '<span class="ph-scope">' + sc[1] + '</span></div>' +
         (x.mine ? '' : '<div class="sub" style="font-size:.8rem;margin-top:4px">' + esc(x.author || '') + '</div>') +
-        '<p class="text" style="margin:6px 0 8px">' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + x.img + '" alt="기도 사진" data-qtview="1">' : '') + (x.done ? '' : vowTrack(x)) +
+        '<p class="text" style="margin:6px 0 8px">' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + esc(x.img) + '" alt="기도 사진" data-qtview="1">' : '') + (x.done ? '' : vowTrack(x)) +
         '<div class="sub" style="font-size:.76rem;margin-bottom:8px">' + esc(x.at) + (x.done ? ' · 🙌 응답됐어요' + (x.doneAt ? ' (' + esc(x.doneAt) + ')' : '') : '') +
           (x.mine && !x.local && x.scope !== 'pastor' && x.count ? ' · 🙏 ' + x.count + '명이 함께 기도했어요' : '') + '</div>' +
         (acts ? '<div class="row" style="flex-wrap:wrap">' + acts + '</div>' : '') + '</div>';
@@ -1786,7 +1787,7 @@
           if (!ans && !x.mine && x.scope !== 'pastor') act = '<button class="note-b' + (x.reacted ? ' on' : '') + '" data-pwith="' + x.id + '">🙏 ' + (x.reacted ? '함께 기도했어요 ✓' : '함께 기도했어요') + '</button>';
           return '<div class="note-it' + (x.head === 'hard' && k === 'pastor' && isPastor && !x.mine ? ' hard' : '') + '"><span class="note-n">' + (++n) + '</span><div class="note-body">' +
             '<div class="note-meta">' + (h ? h[2] + ' ' + esc(h[1]) : '') + ' · ' + (x.mine ? '나' : esc(x.author || '')) + ' · ' + esc(x.at) + (ans ? ' · 🙌 ' + esc(x.doneAt || '응답됐어요') : '') + '</div>' +
-            '<p>' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + x.img + '" alt="기도 사진" data-qtview="1">' : '') + (ans ? '' : vowTrack(x, true)) + act + '</div></div>';
+            '<p>' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + esc(x.img) + '" alt="기도 사진" data-qtview="1">' : '') + (ans ? '' : vowTrack(x, true)) + act + '</div></div>';
         }).join('') + '</div>';
       }).join('');
       return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도로</a>' +
@@ -2034,7 +2035,7 @@
       .concat(S.posts.filter(function (p) { return p.cat === 'qt' && !p.hidden && canSee(p); }).map(function (p) { return { id: p.id, mine: !!p.mine, img: p.img, text: p.text, at: p.at, scope: p.scope, author: p.author, count: p.count || 0, reacted: !!p.reacted }; }));
     var feed = list.map(function (x) {
       return '<div class="card qt-item"><div class="ph-top"><b style="font-size:.9rem">' + (x.mine ? '나' : esc(x.author || '')) + '</b><span class="sub" style="font-size:.76rem">' + esc(x.at) + '</span><span class="ph-scope">' + qscopeOf(x.scope)[1] + '</span></div>' +
-        (x.img ? '<img class="qt-img" src="' + x.img + '" alt="필사 사진" data-qtview="' + x.id + '">' : '') +
+        (x.img ? '<img class="qt-img" src="' + esc(x.img) + '" alt="필사 사진" data-qtview="' + x.id + '">' : '') +
         (x.text ? '<p class="text qt-text" style="margin:8px 0">' + esc(x.text) + '</p>' : '') +
         '<div class="row">' + (!x.mine ? '<button class="btn small' + (x.reacted ? '' : ' ghost') + '" data-wamen="' + x.id + '">🙌 아멘 ' + x.count + '</button>' : (x.count ? '<span class="sub" style="font-size:.8rem">🙌 ' + x.count + '명이 아멘했어요</span>' : '')) +
         (x.mine ? '<button class="btn small ghost" data-qtdel="' + x.id + '"' + (x.local ? ' data-local="1"' : '') + ' style="flex:0 0 auto">지우기</button>' : '') + '</div></div>';
