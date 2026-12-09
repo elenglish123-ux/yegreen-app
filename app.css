@@ -680,3 +680,24 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .serve-t th small { display: block; font-size: .66rem; color: #a07d2c; }
 .serve-t tr.now { background: #fbf6ea; }
 .serve-t strong { color: var(--green-d); }
+/* 오늘의 신앙 루틴 다 함: 밤하늘 빛 카드 + 말씀 (나연 2026-12-10) */
+.home-routine.hr-clear { position: relative; overflow: hidden; color: #fff; border: 0;
+  background: radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.9), transparent 60%), radial-gradient(1px 1px at 78% 14%, rgba(255,255,255,.8), transparent 60%),
+    radial-gradient(1.2px 1.2px at 62% 68%, rgba(255,255,255,.7), transparent 60%), radial-gradient(1px 1px at 30% 82%, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(120% 90% at 85% 0%, rgba(201,164,92,.35), transparent 55%), linear-gradient(140deg, #172042 0%, #2d2a63 45%, #4b3a82 75%, #6b4f8f 100%);
+  box-shadow: 0 8px 26px rgba(45,42,99,.35); }
+.home-routine.hr-clear::after { content: ''; position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent, rgba(255,230,170,.10), transparent 30%); animation: hrspin 9s linear infinite; pointer-events: none; }
+@keyframes hrspin { to { transform: rotate(1turn); } }
+.home-routine.hr-clear > * { position: relative; z-index: 1; }
+.hr-clear .sec-title b { color: #f3e3b5; } .hr-clear .sec-title .sub, .hr-clear .hr-set { color: #d9d3f2; }
+.hr-clear .hr-it, .hr-clear .hr-it.on { background: rgba(255,255,255,.10); border-color: rgba(243,227,181,.55); color: #fff; }
+.hr-clear .hr-it.on i { background: #c9a45c; border-color: #c9a45c; }
+.hr-clear .hr-it small { color: #d9d3f2; }
+.hr-clear .hr-log { color: #f3e3b5; }
+.hr-verse { margin-top: 12px; padding: 14px 14px 12px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px solid rgba(243,227,181,.35); text-align: center; }
+.hr-verse .hv-tag { font-size: .72rem; font-weight: 800; color: #f3e3b5; letter-spacing: .02em; }
+.hr-verse p { margin: 8px 0 6px; font-size: 1.02rem; line-height: 1.6; font-weight: 700; word-break: keep-all; color: #fff; }
+.hr-verse span { font-size: .78rem; color: #d9d3f2; }
+.hr-verse.fresh { animation: hvin 1.2s ease both; }
+@keyframes hvin { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .home-routine.hr-clear::after, .hr-verse.fresh { animation: none; } }

@@ -73,7 +73,7 @@
     try {
       if (!CLOUD) return localStorage.setItem(KEY, JSON.stringify(S));
       // 서버 모드: 이 기기에는 개인 것만 저장 (공유 데이터는 서버가 매번 다시 채움)
-      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
+      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
       localStorage.setItem(KEY + '-cloud', JSON.stringify(keep));
     } catch (e) {}
   }
@@ -127,7 +127,7 @@
   // 휴대폰 알림(허용 시) 또는 화면 위 배너
   function showPush(msg) {
     var shown = false;
-    if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+    if (!localStorage.getItem('yg-push') && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker && navigator.serviceWorker.controller) {   // 서버 휴대폰 알림을 받는 기기면 앱 안에서는 배너만 (겹치지 않게)
       navigator.serviceWorker.ready.then(function (r) { r.showNotification(msg.title, { body: msg.body, icon: 'icon-192.png', data: { url: msg.url } }); });
       shown = true;
     }
@@ -142,10 +142,31 @@
     }
     renderTop();
   }
+  // ---------- 앱을 닫아도 오는 휴대폰 알림 (웹 푸시, 나연 2026-12-10) ----------
+  var PUSH_KEY = 'BG_sON5b7J4Hd_A03rajndnnIxzyOIKWHaqCCeDR7eiRYvZtg1yYI938MvrcNO6AUKIcRLs4OPypiJtKXgx3gfw';   // 공개 열쇠 (비밀 열쇠는 서버에만)
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function isStandalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  function pushReady() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext; }
+  function b64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  var pushDone = false;
+  function pushSubscribe() {   // 허락된 휴대폰이면 구독을 서버에 저장 (앱 열 때마다 한 번)
+    if (pushDone || !CLOUD || !YG.savePush || !S.me || !S.me.approved || !pushReady() || Notification.permission !== 'granted') return;
+    pushDone = true;
+    navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_KEY) }); });
+    }).then(function (s) {
+      var j = s.toJSON(), mark = (YG.myUid && YG.myUid()) + '|' + j.endpoint;
+      if (localStorage.getItem('yg-push') === mark) return;   // 이미 저장한 기기
+      return YG.savePush(j).then(function () { localStorage.setItem('yg-push', mark); });
+    }).catch(function (e) { pushDone = false; console.warn('[알림]', e); });
+  }
   function askPermission() {
+    if (isIOS() && !isStandalone()) { toast('아이폰은 사파리 공유 버튼 → 「홈 화면에 추가」로 앱을 깐 뒤, 홈 화면 앱에서 켤 수 있어요.'); return; }
     if (!('Notification' in window) || !window.isSecureContext) { toast('이 화면에서는 휴대폰 알림을 켤 수 없어요. 앱 주소가 생기면 켤 수 있어요.'); return; }
     Notification.requestPermission().then(function (r) {
       toast(r === 'granted' ? '휴대폰 알림을 켰어요.' : '휴대폰 알림이 꺼져 있어요. 앱 안 알림함으로는 받을 수 있어요.');
+      if (r === 'granted') { pushDone = false; pushSubscribe(); }
+      if ($('#view') && /^#\/alerts/.test(location.hash)) route();
     });
   }
 
@@ -329,10 +350,42 @@
       '<form class="row" id="rcForm" style="margin-top:8px;align-items:center"><input name="n" maxlength="10" placeholder="✏️ 직접 만들기 (예: 찬양 한 곡 듣기)" style="flex:1;min-width:0;font:inherit;font-size:.86rem;padding:8px 10px;border:1px solid #e3e0d8;border-radius:10px"><button class="btn small ghost" style="flex:0 0 auto">더하기</button></form>' +
       ((S.customRoutines || []).length ? '<div class="sub" style="font-size:.74rem;margin-top:6px">직접 만든 칸 지우기: ' + S.customRoutines.map(function (c) { return '<button type="button" class="hr-del" data-rcdel="' + c.id + '">' + esc(c.name) + ' ×</button>'; }).join(' ') + '</div>' : '') +
       '<button class="btn small" data-rdone style="margin-top:8px">완료</button></div>' : '';
-    return '<div class="card home-routine"><div class="sec-title" style="margin:0 0 8px"><b>⭐ 오늘의 신앙 루틴</b><span class="sub">' + (n === list.length ? '다 했어요 🙌' : n + '/' + list.length) + ' · <button class="hr-set" data-redit>⚙ 바꾸기</button></span></div>' +
+    var clear = list.length && n === list.length;   // 오늘 루틴을 다 하면 카드가 밤하늘 빛으로 + 말씀 한 구절 (나연 2026-12-10)
+    return '<div class="card home-routine' + (clear ? ' hr-clear' : '') + '"><div class="sec-title" style="margin:0 0 8px"><b>⭐ 오늘의 신앙 루틴</b><span class="sub">' + (n === list.length ? '다 했어요 🙌' : n + '/' + list.length) + ' · <button class="hr-set" data-redit>⚙ 바꾸기</button></span></div>' +
       edit + '<div class="hr-row" style="grid-template-columns:repeat(' + list.length + ',1fr)">' +
       list.map(function (x) { return '<button type="button" class="hr-it' + (x.on ? ' on' : '') + '" data-rck="' + x.id + '"><i>' + (x.on ? '✓' : '') + '</i><b>' + esc(x.label) + '</b><small>' + esc(x.sub) + '</small></button>'; }).join('') + '</div>' +
+      (clear ? clearVerse() : '') +
       '<a class="hr-log" href="#/routine">📅 나의 신앙 기록 보기 ›</a></div>';
+  }
+  var CLEAR_VERSES = [
+    ['여호와는 나의 목자시니 내가 부족함이 없으리로다', '시편 23:1'],
+    ['내게 능력 주시는 자 안에서 내가 모든 것을 할 수 있느니라', '빌립보서 4:13'],
+    ['항상 기뻐하라 쉬지 말고 기도하라 범사에 감사하라', '데살로니가전서 5:16-18'],
+    ['너는 마음을 다하여 여호와를 의뢰하고 네 명철을 의지하지 말라', '잠언 3:5'],
+    ['수고하고 무거운 짐 진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라', '마태복음 11:28'],
+    ['주의 말씀은 내 발에 등이요 내 길에 빛이니이다', '시편 119:105'],
+    ['오직 여호와를 앙망하는 자는 새 힘을 얻으리니 독수리의 날개치며 올라감 같을 것이요', '이사야 40:31'],
+    ['하나님을 사랑하는 자 곧 그 뜻대로 부르심을 입은 자들에게는 모든 것이 합력하여 선을 이루느니라', '로마서 8:28'],
+    ['너희 염려를 다 주께 맡기라 이는 저가 너희를 권고하심이니라', '베드로전서 5:7'],
+    ['너희는 먼저 그의 나라와 그의 의를 구하라 그리하면 이 모든 것을 너희에게 더하시리라', '마태복음 6:33'],
+    ['여호와를 기뻐하라 저가 네 마음의 소원을 이루어 주시리로다', '시편 37:4'],
+    ['강하고 담대하라 두려워 말며 놀라지 말라 네가 어디로 가든지 네 하나님 여호와가 너와 함께 하느니라', '여호수아 1:9'],
+    ['평안을 너희에게 끼치노니 곧 나의 평안을 너희에게 주노라', '요한복음 14:27'],
+    ['하나님은 우리의 피난처시요 힘이시니 환난 중에 만날 큰 도움이시라', '시편 46:1'],
+    ['이 날은 여호와의 정하신 것이라 이 날에 우리가 즐거워하고 기뻐하리로다', '시편 118:24'],
+    ['너희는 가만히 있어 내가 하나님 됨을 알지어다', '시편 46:10'],
+    ['여호와는 나의 빛이요 나의 구원이시니 내가 누구를 두려워하리요', '시편 27:1'],
+    ['믿음은 바라는 것들의 실상이요 보지 못하는 것들의 증거니', '히브리서 11:1'],
+    ['내 은혜가 네게 족하도다 이는 내 능력이 약한 데서 온전하여짐이라', '고린도후서 12:9'],
+    ['나의 하나님이 그리스도 예수 안에서 영광 가운데 그 풍성한 대로 너희 모든 쓸 것을 채우시리라', '빌립보서 4:19'],
+    ['두려워 말라 내가 너와 함께 함이니라 놀라지 말라 나는 네 하나님이 됨이니라', '이사야 41:10'],
+    ['하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니', '요한복음 3:16'],
+  ];
+  function clearVerse() {   // 하루에 한 구절, 그날 처음 다 했을 때 무작위로 골라 하루 동안 같은 구절
+    var today = dayKey(new Date()), cv = S.clearVerse;
+    if (!cv || cv.day !== today || !CLEAR_VERSES[cv.i]) { cv = S.clearVerse = { day: today, i: Math.floor(Math.random() * CLEAR_VERSES.length), fresh: 1 }; save(); }
+    var v = CLEAR_VERSES[cv.i], fresh = cv.fresh; if (fresh) { delete cv.fresh; save(); }
+    return '<div class="hr-verse' + (fresh ? ' fresh' : '') + '"><div class="hv-tag">✨ 오늘 루틴을 모두 마쳤어요</div><p>' + esc(v[0]) + '</p><span>' + esc(v[1]) + '</span></div>';
   }
   // 루틴 칸은 눌러서 체크만 (페이지로 안 넘어감), 체크한 날은 「나의 신앙 기록」에 쌓임 (나연 2026-12-05)
   function rdOf(id) { S.rDone = S.rDone || {}; return S.rDone[id] = S.rDone[id] || {}; }
@@ -2494,7 +2547,10 @@
   function alerts() {
     renderTop({ back: '뒤로', white: true });
     var perm = 'Notification' in window ? Notification.permission : 'unsupported';
-    var html = (perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>' : '') +
+    var iosTab = isIOS() && !isStandalone();
+    var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
+        : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.</div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -2960,7 +3016,7 @@
     $('#view').innerHTML = html;
     if (!(CLOUD && !S.cloudReady) && window.hideSplash) window.hideSplash();   // 자료가 다 오면 로고 화면 닫기
     renderTabs(tab);
-    if (member) setTimeout(serveRemind, 1500);   // 섬김 주간 알림 (2026-12-10)
+    if (member) setTimeout(function () { if (!CLOUD) serveRemind(); pushSubscribe(); }, 1500);   // 섬김 주간 알림은 시안만(실제는 서버가 토요일에 목장으로 보냄), 휴대폰 알림 구독 (2026-12-10)
     if (tab < 0) $('#app').classList.add('no-tabs');
     if (after) after();
     var path = p.join('/');

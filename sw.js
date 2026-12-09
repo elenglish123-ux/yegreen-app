@@ -1,5 +1,5 @@
 // 앱 서비스워커: 항상 최신 내용을 먼저 받고, 안 되면 저장본을 보여 줌
-const CACHE = 'yegreen-app-v3';
+const CACHE = 'yegreen-app-v4';
 // 2026-12-09: 서버(수파베이스) 응답은 저장하지 않음 — 교인 글이 휴대폰 저장소에 남지 않게. 예전 저장본은 지움
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
@@ -30,6 +30,7 @@ self.addEventListener('push', (e) => {
     body: msg.body || '',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
+    tag: msg.tag || undefined,
     data: { url: msg.url || './' },
   }));
 });
@@ -38,5 +39,10 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
-  e.waitUntil(clients.openWindow(url));
+  // 열려 있는 앱 창이 있으면 그 창으로 (2026-12-10)
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
+    const w = ws.find((c) => c.url.indexOf(self.registration.scope) === 0);
+    if (w) return w.focus().then(() => w.navigate ? w.navigate(url) : null).catch(() => clients.openWindow(url));
+    return clients.openWindow(url);
+  }));
 });

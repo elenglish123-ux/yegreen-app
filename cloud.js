@@ -410,6 +410,13 @@
     return '잠시 문제가 생겼어요. 다시 해 주세요. (' + (c || (e && e.message) || '알 수 없음') + ')';
   };
 
+  // 휴대폰 알림(웹 푸시) 구독 저장 — 기기마다 한 줄, 번호 = 내uid_주소요약 (2026-12-10)
+  YG.savePush = function (sub) {
+    if (!A || !uid || !member || member.status !== 'approved') return Promise.resolve();
+    var ep = String(sub.endpoint || ''), h = 0; for (var i = 0; i < ep.length; i++) h = (h * 31 + ep.charCodeAt(i)) >>> 0;
+    return A.set('push', uid + '_' + h.toString(36), { uid: uid, sub: { endpoint: ep, keys: sub.keys || {} }, ua: navigator.userAgent.slice(0, 120), ts: now() });
+  };
+  YG.myUid = function () { return uid; };
   YG.addPost = function (p) {
     return need() || A.add(p.scope === 'pastor' ? 'pastorNotes' : 'posts', {
       uid: uid, author: myName(), cat: p.cat, scope: p.scope === 'pastor' ? 'pastor' : p.scope, group: p.scope === 'group' ? member.group : p.scope === 'sg' ? String(p.sg || '') : '',
