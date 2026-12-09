@@ -659,3 +659,12 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .rd-bars { margin-top: 8px; } .rd-bars > summary { cursor: pointer; list-style: none; font-size: .84rem; font-weight: 700; color: var(--green-d); padding: 6px 0; } .rd-bars > summary::-webkit-details-marker { display: none; } .rd-bars > summary::after { content: ' ›'; } .rd-bars[open] > summary::after { content: ' ⌃'; }
 .feed-more > summary { padding: 8px 0 12px; }
 .ph-chlink{display:block;text-align:center;margin-top:8px;font-size:.82rem;font-weight:700;color:#b5542a;text-decoration:none}
+/* 성경 탭 최근 7일: 늘 보이게, 작게 (나연 2026-12-10) */
+.rd-mini .rbars { margin-top: 6px; padding: 8px 12px 6px; }
+.rd-mini .rb-h { font-size: .76rem; margin-bottom: 4px; }
+.rd-mini .rb-h b::before { content: '📊 '; }
+.rd-mini .rb-h span { font-size: .7rem; }
+.rd-mini .rb-row { height: 74px; gap: 6px; }
+.rd-mini .rb i { max-width: 20px; border-radius: 4px 4px 2px 2px; }
+.rd-mini .rb em { font-size: .64rem; }
+.rd-mini .rb span { font-size: .64rem; }

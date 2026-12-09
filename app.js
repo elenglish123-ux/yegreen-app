@@ -73,7 +73,7 @@
     try {
       if (!CLOUD) return localStorage.setItem(KEY, JSON.stringify(S));
       // 서버 모드: 이 기기에는 개인 것만 저장 (공유 데이터는 서버가 매번 다시 채움)
-      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
+      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
       localStorage.setItem(KEY + '-cloud', JSON.stringify(keep));
     } catch (e) {}
   }
@@ -156,12 +156,12 @@
   }
   // 최근 7일 함께 읽은 사람 수 막대그래프 (이름 없이 숫자만, 나연 2026-11-26)
   function dayReaders(k) { return CLOUD ? ((S.reads && S.reads[k]) || 0) : seedCount(k) + (S.readDone && S.readDone[k] ? 1 : 0); }
-  function readBars() {
+  function readBars(h) {   // h: 막대 최대 높이(px), 작게 넣을 때 36
     var now = new Date(), days = [];
     for (var i = 6; i >= 0; i--) { var d = new Date(now); d.setDate(d.getDate() - i); days.push({ d: d, k: dayKey(d), n: dayReaders(dayKey(d)) }); }
     var max = Math.max.apply(null, days.map(function (x) { return x.n; }).concat([1])), sum = days.reduce(function (a, x) { return a + x.n; }, 0);
     return '<div class="rbars"><div class="rb-h"><b>최근 7일</b><span>하루 평균 ' + Math.round(sum / 7) + '명</span></div><div class="rb-row">' + days.map(function (x, i) {
-      return '<div class="rb' + (i === 6 ? ' today' : '') + '"><em>' + x.n + '</em><i style="height:' + Math.max(4, Math.round(x.n / max * 64)) + 'px"></i><span>' + (i === 6 ? '오늘' : WEEK[x.d.getDay()]) + '</span></div>';
+      return '<div class="rb' + (i === 6 ? ' today' : '') + '"><em>' + x.n + '</em><i style="height:' + Math.max(4, Math.round(x.n / max * (h || 64))) + 'px"></i><span>' + (i === 6 ? '오늘' : WEEK[x.d.getDay()]) + '</span></div>';
     }).join('') + '</div></div>';
   }
   function seedCount(k) {
@@ -1012,13 +1012,51 @@
     var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && canSee(p); });   // 목장 기도제목은 위 카드에서만
     var members = [dg.leader + ' (목자)', S.me.name].concat(dg.members);
     return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장 · 예시</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">목자 ' + esc(dg.leader) + ' · 식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div>' +
-        '<button class="gpick-leave" data-leaveg>다른 목장 둘러보기 ›</button></div>' +
+        '<button class="gpick-leave" data-leaveg>다른 목장 둘러보기 ›</button></div>' + serveCard(S.me.group) +
       gpCard(S.me.group, [dg.leader].concat(S.me.name && S.me.name !== dg.leader ? [S.me.name] : [], dg.members), q, dg.leader) +   // 목자님 줄도 맨 앞에
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div><b style="font-size:1.05rem">' + esc(meetText) + '</b>' +
         '<div class="row" style="margin-top:10px"><button class="btn small' + (going === true ? '' : ' ghost') + '" data-rsvp="yes">참석' + (going === true ? ' ✓' : '') + '</button><button class="btn small' + (going === false ? '' : ' ghost') + '" data-rsvp="no">불참' + (going === false ? ' ✓' : '') + '</button></div>' +
         '<div class="sub" style="margin-top:6px">참석 ' + (3 + (going === true ? 1 : 0)) + ' · 불참 ' + (1 + (going === false ? 1 : 0)) + '</div></div>' +
       (posts.map(function (p) { return postCard(p, true); }).join('') || '<p class="empty">목장에 첫 나눔을 남겨 보세요.</p>') +
       '<details class="card"><summary style="font-weight:700;cursor:pointer">👥 목장 식구 ' + members.length + '명 보기</summary><div class="members">' + members.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div></details>';
+  }
+  // ---------- 주보 섬김 안내 → 우리 목장 섬김 일정 (나연 2026-12-10) ----------
+  // 주보 한 장에 4주치(안내·청소·식사/설거지)가 있음. 칸 안 목장 이름이 내 목장과 같으면 그날 할 일로 봄.
+  var SERVE_ROWS = [['g', '안내'], ['c', '청소'], ['m', '식사·설거지']];
+  function gKey(s) { return String(s || '').replace(/\s+/g, '').replace(/목장$/, ''); }
+  function serveDuties(group) {
+    var key = gKey(group), today = dayKey(new Date()), covered = {}, out = [];
+    if (!key) return out;
+    BULLETINS.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (b) {   // 새 주보가 우선
+      var dates = {};
+      (b.serve || []).forEach(function (s, i) {
+        var d = new Date(b.date + 'T00:00:00'); d.setDate(d.getDate() + 7 * i); var k = dayKey(d);
+        dates[k] = 1;
+        if (k < today || covered[k]) return;
+        var jobs = SERVE_ROWS.filter(function (r) { return String(s[r[0]] || '').split(/\n|,|·/).some(function (x) { return gKey(x) === key; }); }).map(function (r) { return r[1]; });
+        if (jobs.length) out.push({ day: k, jobs: jobs });
+      });
+      Object.keys(dates).forEach(function (k) { covered[k] = 1; });
+    });
+    return out.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
+  }
+  function daysTo(k) { return Math.round((new Date(k + 'T00:00:00') - new Date(dayKey(new Date()) + 'T00:00:00')) / 864e5); }
+  function serveCard(group) {
+    var L = serveDuties(group); if (!L.length) return '';
+    return '<div class="card serve-card"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">🍽 우리 목장 섬김 · 주보 섬김 안내</div>' +
+      L.map(function (x) {
+        var n = daysTo(x.day), when = n === 0 ? '오늘' : n <= 6 ? '이번 주일' : 'D-' + n;
+        return '<div class="row" style="justify-content:space-between;margin-top:8px;gap:8px"><b>' + esc(md(x.day)) + ' 주일 · ' + esc(x.jobs.join(' · ')) + '</b><span class="tag' + (n <= 6 ? ' gold' : '') + '" style="flex:0 0 auto">' + when + '</span></div>';
+      }).join('') + '</div>';
+  }
+  // 섬김 주간이 되면 한 번 알림 (이 휴대폰에 한 번만)
+  function serveRemind() {
+    if (!S.me || !S.me.approved || !S.me.group || (CLOUD && !S.cloudReady)) return;
+    var x = serveDuties(S.me.group).filter(function (d) { return daysTo(d.day) <= 6; })[0];
+    S.serveRemind = S.serveRemind || {};
+    if (!x || S.serveRemind[x.day]) return;
+    S.serveRemind[x.day] = 1; save();
+    receive({ kind: 'group', title: (daysTo(x.day) === 0 ? '오늘' : '이번 주일') + ' 우리 목장 섬김이 있어요 🍽', body: md(x.day) + ' ' + S.me.group + ' ' + x.jobs.join(' · ') + ' 섬김이에요. 함께 준비해요!', url: '#/talk/group' });
   }
   // 서버 모드 목장방: 실제 식구·모임 공지·참석
   function cloudGroupRoom(q) {
@@ -1027,7 +1065,7 @@
     var members = S.groupMembers || [];
     var leaderName = (members.filter(function (x) { return x.role === 'leader'; })[0] || {}).name || ((S.groups || []).filter(function (g) { return g.name === S.me.group; })[0] || {}).leader || '';
     var amLeader = S.me.role !== 'member';
-    return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">' + (leaderName ? '목자 ' + esc(leaderName) + ' · ' : '') + '식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div></div>' +
+    return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">' + (leaderName ? '목자 ' + esc(leaderName) + ' · ' : '') + '식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div></div>' + serveCard(S.me.group) +
       gpCard(S.me.group, (function (ns) { return leaderName && ns.indexOf(leaderName) >= 0 ? [leaderName].concat(ns.filter(function (n) { return n !== leaderName; })) : ns; })(members.map(function (x) { return x.name; })), q, leaderName) +
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div>' +
         (m.text ? '<b style="font-size:1.05rem">' + esc(m.text) + '</b>' +
@@ -2143,7 +2181,7 @@
         : '<p class="sub" style="margin:2px 0 10px">이번 주 읽기 진도가 아직 없고, 최근 진도도 다 읽으셨어요 👏 오늘 스스로 읽은 말씀이 있다면 아래 버튼으로 기록해 두세요.</p>') +
       '<div class="row">' +
         (catchUp ? '<button class="btn small" data-readday="' + catchUp + '">이 부분 읽었어요</button>' : '<button class="btn small' + (done ? '' : ' ghost') + '" data-readday="' + today + '">' + (done ? '오늘 읽었어요 ✓' : '오늘 읽었어요') + '</button>') + '</div>' +
-      '<div class="together"><b>' + readCount(done) + '명</b><span>오늘 함께 읽었어요<small>이름 없이 숫자만 보여요' + (CLOUD ? '' : ' · 시안 숫자') + '</small></span></div>' + '<details class="rd-bars"><summary>📊 최근 7일 함께 읽은 수</summary>' + readBars() + '</details>' +
+      '<div class="together"><b>' + readCount(done) + '명</b><span>오늘 함께 읽었어요<small>이름 없이 숫자만 보여요' + (CLOUD ? '' : ' · 시안 숫자') + '</small></span></div>' + '<div class="rd-bars rd-mini">' + readBars(34) + '</div>'   /* 접지 않고 작게 (나연 2026-12-10) */ +
       (p && BIBLE_LINKS ? '<p class="sub" style="margin-top:8px;font-size:.78rem">장을 누르면 개역개정 성경이 열려요.</p>' : '') + '</div>';
     // 2) 나의 읽기 기록: 연속 · 이번 달 도장
     var y = now.getFullYear(), m = now.getMonth(), last = new Date(y, m + 1, 0).getDate(), first = new Date(y, m, 1).getDay(), monthN = 0, cells = '';
@@ -2877,6 +2915,7 @@
     $('#view').innerHTML = html;
     if (!(CLOUD && !S.cloudReady) && window.hideSplash) window.hideSplash();   // 자료가 다 오면 로고 화면 닫기
     renderTabs(tab);
+    if (member) setTimeout(serveRemind, 1500);   // 섬김 주간 알림 (2026-12-10)
     if (tab < 0) $('#app').classList.add('no-tabs');
     if (after) after();
     var path = p.join('/');
