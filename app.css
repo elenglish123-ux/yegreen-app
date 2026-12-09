@@ -668,3 +668,7 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .rd-mini .rb i { max-width: 20px; border-radius: 4px 4px 2px 2px; }
 .rd-mini .rb em { font-size: .64rem; }
 .rd-mini .rb span { font-size: .64rem; }
+/* 홈 목장 카드: 이번 주일 섬김 목장 (2026-12-10) */
+.hg-serve { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: .76rem; color: #6b6b6b; font-style: normal; }
+.hg-serve b { width: 100%; font-size: .78rem; color: #a07d2c; }
+.hg-serve strong { color: var(--green-d); }

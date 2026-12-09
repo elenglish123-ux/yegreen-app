@@ -377,15 +377,39 @@
     };
     return '<div class="sec-title"><b>📅 나의 신앙 기록</b></div><p class="sub" style="margin:-4px 0 10px">홈에서 체크한 날이 여기에 쌓여요. 이 휴대폰에만 저장돼요.</p>' +
       ids.map(card).join('') + (others.length ? '<div class="sec-title"><b>예전에 했던 루틴</b></div>' + others.map(card).join('') : '');
-  }  function homeGroup() {   // 우리 목장 한 줄 (+ 목자님: 기도제목 안 올렸으면 알림)
-    if (!S.me || !S.me.approved || !S.me.group) return '';
+  }
+  // 이번 주일 섬김 목장 (주보 섬김 안내에서, 모든 교인에게) (나연 2026-12-10)
+  function weekServe() {
+    var today = dayKey(new Date()), hit = null;
+    BULLETINS.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).some(function (b) {
+      return (b.serve || []).some(function (s, i) {
+        var d = new Date(b.date + 'T00:00:00'); d.setDate(d.getDate() + 7 * i); var k = dayKey(d);
+        if (k >= today && daysTo(k) <= 6) { hit = { day: k, s: s }; return true; }
+      });
+    });
+    if (!hit) return null;
+    var rows = [['g', '안내'], ['c', '청소'], ['m', '식사·설거지']].map(function (r) {
+      var names = String(hit.s[r[0]] || '').split(/\n|,|·/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '섬김이'; });
+      return names.length ? [r[1], names] : null;
+    }).filter(Boolean);
+    return rows.length ? { day: hit.day, rows: rows } : null;
+  }
+  function homeServeLine() {
+    var w = weekServe(); if (!w) return '';
+    var mine = S.me && gKey(S.me.group);
+    return '<span class="hg-serve"><b>🍽 ' + (daysTo(w.day) === 0 ? '오늘' : '이번 주일') + '(' + md(w.day).replace('월 ', '/').replace('일', '') + ') 섬김</b>' +
+      w.rows.map(function (r) { return '<span>' + r[0] + ' ' + r[1].map(function (n) { var me = mine && gKey(n) === mine; return me ? '<strong>' + esc(n.replace(/목장$/, '')) + '(우리)</strong>' : esc(n.replace(/목장$/, '')); }).join('·') + '</span>'; }).join('') + '</span>';
+  }
+  function homeGroup() {   // 우리 목장 한 줄 (+ 목자님: 기도제목 안 올렸으면 알림)
+    if (!S.me || !S.me.approved) return '';
+    if (!S.me.group) { var sv = homeServeLine(); return sv ? '<a class="card home-group" href="#/news?tab=jubo"><span class="hg-ic">🤝</span><span class="hg-tx">' + sv + '</span><span class="hj-go">›</span></a>' : ''; }   // 목장 없는 분도 이번 주 섬김은 보이게
     var dg = !CLOUD && demoGroup(S.me.group);
     var meet = CLOUD ? (S.meeting && S.meeting.text) : (S.meeting && S.meeting.custom ? S.meeting.text : dg ? dg.meet : '');
     var lead = amLeaderOf(S.me.group) && (CLOUD || !!dg);
     var miss = lead && !gpOf(S.me.group, gpPrevWeek());
     return '<a class="card home-group" href="' + (miss ? '#/talk/group?gpw=' + gpPrevWeek() : '#/talk/group') + '"><span class="hg-ic">🏡</span><span class="hg-tx"><b>' + esc(S.me.group) + '</b><small>' +
       [meet ? '모임 ' + esc(meet) : ''].filter(Boolean).join(' · ') + '</small>' +
-      (miss ? '<em>⏰ 지난주 목장 기도제목을 아직 안 올렸어요</em>' : '') + '</span><span class="hj-go">›</span></a>';
+      (miss ? '<em>⏰ 지난주 목장 기도제목을 아직 안 올렸어요</em>' : '') + homeServeLine() + '</span><span class="hj-go">›</span></a>';
   }
   function bulletinNews() {
     var b = BULLETINS[0];
