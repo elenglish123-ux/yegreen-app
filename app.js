@@ -148,17 +148,20 @@
   function isStandalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function pushReady() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext; }
   function b64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
-  var pushDone = false;
-  function pushSubscribe() {   // 허락된 휴대폰이면 구독을 서버에 저장 (앱 열 때마다 한 번)
-    if (pushDone || !CLOUD || !YG.savePush || !S.me || !S.me.approved || !pushReady() || Notification.permission !== 'granted') return;
-    pushDone = true;
+  var pushDone = false, pushInfo = '';   // pushInfo: 이 기기 등록 상태 (알림 화면에 보임, 2026-12-10)
+  function pushSubscribe(force) {   // 허락된 휴대폰이면 구독을 서버에 저장 (앱 열 때마다 한 번)
+    if (force) { pushDone = false; localStorage.removeItem('yg-push'); }
+    if (pushDone) return;
+    var why = !CLOUD ? '시안 화면' : !YG.savePush ? '앱이 예전 버전' : !S.me || !S.me.approved ? '승인 전' : !pushReady() ? '이 브라우저는 지원 안 함' : Notification.permission !== 'granted' ? '알림 허용 안 됨' : '';
+    if (why) { pushInfo = '등록 안 됨: ' + why; return; }
+    pushDone = true; pushInfo = '등록하는 중…';
     navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_KEY) }); });
     }).then(function (s) {
       var j = s.toJSON(), mark = (YG.myUid && YG.myUid()) + '|' + j.endpoint;
-      if (localStorage.getItem('yg-push') === mark) return;   // 이미 저장한 기기
-      return YG.savePush(j).then(function () { localStorage.setItem('yg-push', mark); });
-    }).catch(function (e) { pushDone = false; console.warn('[알림]', e); });
+      if (localStorage.getItem('yg-push') === mark) { pushInfo = '등록됨'; return; }   // 이미 저장한 기기
+      return YG.savePush(j).then(function () { localStorage.setItem('yg-push', mark); pushInfo = '등록됨'; if (force) toast('이 휴대폰을 알림 받는 기기로 등록했어요.'); });
+    }).catch(function (e) { pushDone = false; pushInfo = '등록 실패: ' + String((e && (e.message || e.name)) || e).slice(0, 60); if (force) toast(pushInfo); console.warn('[알림]', e); });
   }
   function askPermission() {
     if (isIOS() && !isStandalone()) { toast('아이폰은 사파리 공유 버튼 → 「홈 화면에 추가」로 앱을 깐 뒤, 홈 화면 앱에서 켤 수 있어요.'); return; }
@@ -2550,7 +2553,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.</div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210g <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -2574,6 +2577,8 @@
     if (ra) ra.onclick = function (e) { e.preventDefault(); S.notifRead = S.notifRead || {}; S.notifs.forEach(function (n) { n.read = true; S.notifRead[n.id] = true; }); save(); route(); };
     var p = $('[data-perm]');
     if (p) p.onclick = askPermission;
+    var rp = $('[data-repush]');
+    if (rp) rp.onclick = function () { pushInfo = '등록하는 중…'; pushSubscribe(true); setTimeout(function () { if (/^#\/alerts/.test(location.hash)) route(); }, 2500); };
   }
 
   // ================= 관리자 화면 (시안, 2026-11-18) =================
