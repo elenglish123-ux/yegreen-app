@@ -5,7 +5,7 @@
   var MEDIA = (window.MEDIA && window.MEDIA.lists) || {};
   var BULLETINS = window.BULLETINS || [];
   var DATA_ROOT = 'https://elenglish123-ux.github.io/yegreen-site/';
-  var KINDS = [['sunday', '주일설교'], ['dawn', '새벽예배'], ['reading', '성경통독'], ['study', '성경공부']];
+  var KINDS = [['sunday', '주일설교'], ['dawn', '새벽예배'], ['reading', '성경통독'], ['study', '성경공부'], ['friday', '금요철야']];   // 금요철야 = 유튜브 「금요성령집회」 (나연 2026-12-10)
   var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기', word: '📖 말씀 묵상', qt: '✍️ 필사', gpray: '🙏 목장 기도제목' };
   // 목사님 결정(2026-11-18): 등록 교인만, 가입 승인은 교역자
   var APPROVER = '교역자';   // 이름 대신 「교역자」 (나연 2026-12-05)
