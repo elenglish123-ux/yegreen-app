@@ -709,7 +709,7 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .hero-b .label .hl-by::before { content: '·'; margin-right: 6px; color: #c9c2b4; }
 .hero-b .h1.hl-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.06rem; margin: 2px 0 1px; }
 .hero-b .hero-row .sub { font-size: .76rem; }
-.hero-b .hero-jubo { flex-direction: row; gap: 4px; padding: 7px 10px; min-width: 0; align-self: center; } .hero-b .hero-jubo .hg-ico { font-size: .95rem; } .hero-b .hero-jubo b { font-size: .8rem; white-space: nowrap; } .hero-b .hero-jubo small { display: none; }
+.hero-b .hero-jubo { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 5px; row-gap: 0; align-items: center; padding: 5px 9px; min-width: 0; align-self: center; } .hero-b .hero-jubo .hg-ico { display: none; } .hero-b .hero-jubo { grid-template-columns: auto; justify-items: center; padding: 5px 11px; } .hero-b .hero-jubo small { grid-column: 1; grid-row: 1; margin: 0; padding: 0; background: none; color: #a07a2c; font-size: .74rem; font-weight: 900; line-height: 1.2; } .hero-b .hero-jubo b { grid-column: 1; grid-row: 2; font-size: .78rem; white-space: nowrap; line-height: 1.25; }
 .hero-b .hero-peek { padding: 7px 0 9px; } .hero-b .hero-peek .pk-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 홈 은혜 나눔 1번형: 올라온 은혜 3줄 + 「나도 은혜 나누기」 누르면 쓰는 칸 (나연 2026-12-10) */
 .hero-write.hw2 { padding: 8px 14px 12px; border-top: 1px dashed #e6e1d6; margin: 0; }
@@ -722,3 +722,4 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .hg-cnt { flex: none; font-size: .8rem; font-weight: 800; color: #55605a; white-space: nowrap; }
 .hg-form { margin-top: 8px; }
 .hg-form textarea { width: 100%; box-sizing: border-box; }
+.hero-b .label { min-width: 0; white-space: nowrap; } .hero-b .label .hl-by { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* 본문이 길어도 한 줄 */
