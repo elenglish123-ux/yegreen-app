@@ -313,16 +313,16 @@
     var b = (window.BULLETINS || [])[0]; if (!b) return '';
     return '<a class="hero-grace hero-jubo" href="#/news?tab=jubo"><span class="hg-ico">📰</span><b>' + md(b.date) + '</b><small>주보</small></a>';
   }
-  function homeGracePeek(s) {   // 카드 아래: 최근 은혜 한 줄 + 바로 쓰는 창 (나연 2026-12-06 「처음처럼 글 쓰는 창을 바로」)
+  function homeGracePeek(s) {   // 카드 아래: 올라온 은혜 글 3개 + 「나도 은혜 나누기」 누르면 쓰는 칸이 펼쳐짐 (나연 2026-12-10 1번 시안)
     if (!s || !S.me || !S.me.approved) return '';
-    var g = graceOf(s), last = g.list[0];
-    return '<div class="hero-write">' + (last
-      ? '<a class="hero-peek" href="#/sermons?v=' + s.videoId + '&g=1"><div class="pk-t"><b>' + esc(last.author || '') + '</b> ' + esc(String(last.text || '').replace(/^\(예시\)\s*/, '').slice(0, 80)) + '</div><div class="pk-n">💬 ' + g.people + '명이 은혜를 나눴어요 ›</div></a>'
-      : '<div class="hw-t">💬 이 설교로 받은 은혜를 처음 나눠 주세요</div>') +
-      '<form id="hgForm" data-vid="' + esc(s.videoId) + '"><textarea name="t" rows="2" maxlength="1000" required placeholder="이 설교로 받은 은혜와 이번 주 적용을 바로 나눠 주세요."></textarea>' +
-      '<div class="hw-row"><div class="chips" id="hgPick">' + WSCOPES.map(function (x) { return '<button type="button" class="chip' + (x[0] === 'all' ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<button class="btn small">나누기</button></div></form></div>';
-  }  // 오늘의 신앙 루틴: 각자 고르는 칸 (나연 2026-11-26). 기본 = 성경읽기 · 오늘의 기도 · 이번 주 말씀
+    var g = graceOf(s), url = '#/sermons?v=' + s.videoId + '&g=1';
+    var top = g.list.slice(0, 3).map(function (p) { return '<a class="hg-line" href="' + url + '"><b>' + esc(p.author || '') + '</b> ' + esc(String(p.text || '').replace(/^\(예시\)\s*/, '').slice(0, 80)) + '</a>'; }).join('');
+    return '<div class="hero-write hw2">' + (g.list.length ? '<div class="hg-list">' + top + '</div>' : '') +
+      '<div class="hg-open-row"><button type="button" class="hg-open" data-hgopen>✏️ ' + (g.list.length ? '나도 은혜 나누기' : '이 설교로 받은 은혜 처음 나누기') + '</button>' +
+      (g.list.length ? '<a class="hg-cnt" href="' + url + '">💬 ' + g.people + '명 ›</a>' : '') + '</div>' +
+      '<form id="hgForm" class="hg-form" data-vid="' + esc(s.videoId) + '" hidden><textarea name="t" rows="2" maxlength="1000" required placeholder="이 설교로 받은 은혜와 이번 주 적용을 나눠 주세요."></textarea>' +
+      '<div class="hw-row"><div class="chips" id="hgPick">' + WSCOPES.map(function (x) { return '<button type="button" class="chip' + (x[0] === 'all' ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1].replace(' 보기', '').replace('우리 ', '').replace('교회 ', '') + '</button>'; }).join('') + '</div>' +
+      '<button class="btn small">나누기</button></div></form></div>';  }  // 오늘의 신앙 루틴: 각자 고르는 칸 (나연 2026-11-26). 기본 = 성경읽기 · 오늘의 기도 · 이번 주 말씀
   var ROUTINES = [['read', '📖 성경읽기'], ['pray', '🙏 오늘의 기도'], ['sermon', '▶️ 이번 주 말씀'], ['grace', '💬 은혜 나누기'], ['thanks', '🌾 감사 한 가지'], ['pil', '✍️ 필사']];
   function routineOf(id) {
     var today = dayKey(new Date()), s = (MEDIA.sunday || [])[0];
@@ -561,6 +561,7 @@
     var hg = $('#hgForm');
     if (hg) {
       $('#hgPick').onclick = function (e) { var c = e.target.closest('[data-v]'); if (!c) return; $('#hgPick').querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x === c); }); };
+      var ho = $('[data-hgopen]'); if (ho) ho.onclick = function () { hg.hidden = !hg.hidden; ho.classList.toggle('on', !hg.hidden); if (!hg.hidden) hg.t.focus(); };
       hg.onsubmit = function (e) { e.preventDefault(); var t = hg.t.value.trim(); if (!t) return; postGrace(hg.dataset.vid, $('#hgPick .on').dataset.v, t, hg.querySelector('.btn')); };
     }
     var re = $('[data-redit]'); if (re) re.onclick = function () { S.routineEdit = !S.routineEdit; save(); route(); };
@@ -665,8 +666,8 @@
     var b = BULLETINS[0];
     return homeStaff() + homeNotice() +
       // 말씀과 받은 은혜를 한 카드로 (나연 2026-11-26)
-      (s ? '<div class="card hero sm"><a class="hero-main" href="#/sermons?v=' + s.videoId + '"><div class="thumb" style="background-image:url(' + thumb(s.videoId) + ')"><span class="play"></span></div>' +
-        '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀</div><div class="h1">' + esc(s.title) + '</div><div class="sub">' + [md(s.date), s.passage, s.preacher].filter(Boolean).map(esc).join(' · ') + '</div></a>' + homeJuboMini() + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
+      (s ? '<div class="card hero sm hero-b"><a class="hero-main" href="#/sermons?v=' + s.videoId + '"><div class="thumb" style="background-image:url(' + thumb(s.videoId) + ')"><span class="play"></span></div>' +
+        '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀' + (s.preacher ? '<span class="hl-by">' + esc(/고용진/.test(s.preacher) ? '고용진 담임목사' : s.preacher) + '</span>' : '') + '</div><div class="h1 hl-one">' + esc(s.title) + '</div></a>' + homeJuboMini() + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
       homeRoutine() +   // 성경읽기는 루틴 칸 하나로 (큰 카드는 뺌, 나연 2026-11-26)
       homeGroup() +
       homeFamily() +
@@ -2553,7 +2554,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210g <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210h <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +

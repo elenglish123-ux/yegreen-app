@@ -701,3 +701,24 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .hr-verse.fresh { animation: hvin 1.2s ease both; }
 @keyframes hvin { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
 @media (prefers-reduced-motion: reduce) { .home-routine.hr-clear::after, .hr-verse.fresh { animation: none; } }
+/* 홈 말씀 카드 B형: 그림 16:9 온전히, 제목 한 줄, 날짜 빼고 담임목사는 「이번 주 말씀」 옆 (나연 2026-12-10) */
+.card.hero.hero-b .thumb { aspect-ratio: 16/9; }
+.hero-b .hero-row .txt { padding: 10px 14px 9px 16px !important; }
+.hero-b .label { display: flex; align-items: center; gap: 6px; }
+.hero-b .label .hl-by { font-weight: 700; color: #8a8478; font-size: .9em; }
+.hero-b .label .hl-by::before { content: '·'; margin-right: 6px; color: #c9c2b4; }
+.hero-b .h1.hl-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.06rem; margin: 2px 0 1px; }
+.hero-b .hero-row .sub { font-size: .76rem; }
+.hero-b .hero-jubo { flex-direction: row; gap: 4px; padding: 7px 10px; min-width: 0; align-self: center; } .hero-b .hero-jubo .hg-ico { font-size: .95rem; } .hero-b .hero-jubo b { font-size: .8rem; white-space: nowrap; } .hero-b .hero-jubo small { display: none; }
+.hero-b .hero-peek { padding: 7px 0 9px; } .hero-b .hero-peek .pk-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 홈 은혜 나눔 1번형: 올라온 은혜 3줄 + 「나도 은혜 나누기」 누르면 쓰는 칸 (나연 2026-12-10) */
+.hero-write.hw2 { padding: 8px 14px 12px; border-top: 1px dashed #e6e1d6; margin: 0; }
+.hw2 .hg-list { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+.hw2 .hg-line { display: block; font-size: .82rem; color: #55605a; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw2 .hg-line b { color: var(--green-d); margin-right: 2px; }
+.hg-open-row { display: flex; align-items: center; gap: 8px; }
+.hg-open { flex: 1; text-align: left; font: inherit; font-size: .88rem; font-weight: 800; color: var(--green-d); background: #f3f7f4; border: 1.5px solid #dbe8df; border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.hg-open.on { background: #e6f0ea; border-color: var(--green); }
+.hg-cnt { flex: none; font-size: .8rem; font-weight: 800; color: #55605a; white-space: nowrap; }
+.hg-form { margin-top: 8px; }
+.hg-form textarea { width: 100%; box-sizing: border-box; }
