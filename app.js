@@ -773,9 +773,9 @@
     var P = qaParts(b), list = qaPosts(b, group), who = {}, wk = 'w' + b.date;
     list.forEach(function (x) { who[x.mine ? S.me.name : x.author] = 1; });
     var done = Object.keys(who), d = new Date(b.date + 'T00:00:00');
-    var absent = (S.meeting && S.meeting.going === false) || (S.qaWrite || {})[wk];
+    var absent = true;   // 모든 성도가 자유롭게 (나연 2026-12-12, 불참자만 → 전체 오픈)
     var wrote = list.some(function (x) { return x.mine; });
-    var notice = '<div class="qa-notice">🙏 <b>목장 모임에 참석하지 못한 성도님</b>은 아래 질문에 꼭 답을 남겨 주세요.<br><span>모임에서 함께 나누신 분은 읽고 아멘으로 응원해 주세요.</span></div>';
+    var notice = '<div class="qa-notice">🙏 이번 주 말씀으로 받은 마음을 <b>자유롭게</b> 나눠 주세요.<br><span>목장 모임에 못 오신 분도 여기서 함께 나눌 수 있어요.</span></div>';
     var sum = P.paras.length ? '<details class="qa-more"><summary>📖 말씀 요약 보기</summary>' + P.paras.map(function (x) { return '<p class="qa-p">' + esc(x) + '</p>'; }).join('') + '</details>' : '';
     var qhtml = '<div class="qa-h">나눔 질문</div><ol class="qa-qs">' + P.qs.map(function (q, i) {
       var n = list.filter(function (p) { return p.head === 'Q' + (i + 1); }).length;
@@ -795,7 +795,7 @@
     }).join('');
     var open = S.qaOpen === wk || /[?&]qa=1/.test(location.hash);
     return '<details class="card qa-box qa-mok" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="qa-sum"><span class="qa-sum-t"><b>📝 이번 주 나눔 질문</b><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' 설교 · ' + esc(b.title || '') + '</small></span>' +
-      '<span class="qa-badge' + (absent && !wrote ? ' warn' : '') + '">' + (absent && !wrote ? '답 남기기 ›' : done.length + '명 나눔 ›') + '</span></summary>' +
+      '<span class="qa-badge">' + done.length + '명 나눔 ›</span></summary>' +
       notice + sum + qhtml + form + writers +
       (items ? '<div class="qa-h">목장 식구들의 답 <small>' + list.length + '개</small></div><div class="gr-list">' + items + '</div>' : '') + '</details>';
   }  // 말씀 화면: 은혜 칸 아래 「설교 요약 및 나눔 질문」 드롭다운, 여기서도 답을 나눔 (나연 2026-12-12 시안)
@@ -2696,7 +2696,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210k <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210l <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
