@@ -743,7 +743,11 @@
   }
   // ---------- 「설교 요약 및 나눔 질문」은 목장방 안에 (고용진 목사님 의견 → 나연 2026-12-12: 목장 안이라야 책임감·참여율) ----------
   // 그 주 주보 「기도하는 목장」 요약·질문. 답은 cat 'qa', scope 'group', vid 'w'+주보 날짜, head 'Q번호'. 목장 식구만 봄
-  function bulletinFor(cur) { return (window.BULLETINS || []).filter(function (b) { return b.date === cur.date && b.mokjang && b.mokjang.questions; })[0] || null; }
+  // 그 주일 주보가 아직 없으면 2주 안의 이전 주보로 (나연 2026-12-12)
+  function bulletinFor(cur) {
+    var L = (window.BULLETINS || []).filter(function (b) { return b.mokjang && b.mokjang.questions && b.date <= cur.date && (new Date(cur.date) - new Date(b.date)) <= 14 * 864e5; });
+    return L.sort(function (x, y) { return x.date < y.date ? 1 : -1; })[0] || null;
+  }
   function qaWeekBulletin() {
     var today = dayKey(new Date());
     return (window.BULLETINS || []).filter(function (b) { return b.date <= today && b.mokjang && b.mokjang.questions; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; })[0] || null;
@@ -820,7 +824,7 @@
     }).join('');
     var open = S.qaOpen === wk || /[?&]q=1/.test(location.hash);
     return '<details class="card grace-box qa-box" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="gb-sum"><b>📝 설교 요약 및 나눔 질문</b><span>' + Object.keys(who).length + '명 · 나누기 ›</span></summary>' +
-      sum + qhtml + form +
+      (b.date !== cur.date ? '<p class="qa-prev">📌 이번 주 주보가 올라오기 전이라 ' + md(b.date) + ' 주보의 나눔이에요</p>' : '') + sum + qhtml + form +
       (items ? '<div class="qa-h">나눈 답 <small>' + list.length + '개</small></div><div class="gr-list">' + items + '</div>' : '<p class="sub" style="text-align:center;margin:12px 0 2px">아직 나눈 답이 없어요. 첫 답을 나눠 주세요 🙏</p>') + '</details>';
   }  function bindQa() {
     var mqd = $('#mokQa');
@@ -2692,7 +2696,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210j <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210k <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
