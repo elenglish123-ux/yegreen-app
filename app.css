@@ -723,3 +723,62 @@ details.bfold > summary h3 small { font-weight: 600; color: #7a8a80; } details.b
 .hg-form { margin-top: 8px; }
 .hg-form textarea { width: 100%; box-sizing: border-box; }
 .hero-b .label { min-width: 0; white-space: nowrap; } .hero-b .label .hl-by { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* 본문이 길어도 한 줄 */
+/* 설교 요약 및 나눔 질문 (고용진 목사님 의견 2026-12-12) */
+.qa-box .qa-h { font-size: .8rem; font-weight: 900; color: var(--green-d); margin: 12px 0 6px; letter-spacing: .02em; }
+.qa-box .qa-h small { font-weight: 700; color: #8a8478; margin-left: 4px; }
+.qa-box .qa-p { font-size: .88rem; line-height: 1.7; color: #3f4a44; margin: 0 0 8px; word-break: keep-all; }
+.qa-more summary { font-size: .8rem; font-weight: 800; color: var(--green-d); cursor: pointer; margin-bottom: 6px; list-style: none; }
+.qa-more summary::-webkit-details-marker { display: none; }
+.qa-more[open] summary { display: none; }
+.qa-qs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.qa-qs li { font-size: .88rem; line-height: 1.6; color: #2f3a34; word-break: keep-all; }
+.qa-qs li span { display: block; }
+.qa-ans { margin-top: 5px; font: inherit; font-size: .76rem; font-weight: 800; color: var(--green-d); background: #f3f7f4; border: 1.5px solid #dbe8df; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.qa-form { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e6e1d6; }
+.qa-form textarea { width: 100%; box-sizing: border-box; }
+.qa-pick { margin: 0; flex-wrap: wrap; overflow: visible; }
+.qa-tag { font-size: .7rem; font-weight: 900; color: #fff; background: var(--green-d); border-radius: 999px; padding: 1px 7px; margin-right: 2px; }
+/* 목장방 「이번 주 나눔 질문」 (2026-12-12) */
+.qa-mok .qa-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.qa-mok .qa-head b { font-size: 1.05rem; }
+.qa-mok .qa-head span { font-size: .78rem; color: #8a8478; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qa-prog { background: #f3f7f4; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; }
+.qa-prog-t { font-size: .85rem; color: #3f4a44; }
+.qa-prog-t b { color: var(--green-d); }
+.qa-prog-bar { height: 7px; background: #dbe8df; border-radius: 99px; margin: 7px 0 9px; overflow: hidden; }
+.qa-prog-bar i { display: block; height: 100%; background: var(--green-d); border-radius: 99px; }
+.qa-who { display: flex; flex-wrap: wrap; gap: 5px; }
+.qa-who span { font-size: .74rem; padding: 3px 9px; border-radius: 99px; background: #fff; color: #9a948a; border: 1px solid #e6e1d6; }
+.qa-who span.on { background: var(--green-d); color: #fff; border-color: var(--green-d); font-weight: 800; }
+.qa-mok .qa-more { margin-bottom: 10px; }
+.qa-mok .qa-more[open] summary { display: block; }
+a.qa-link { display: block; text-decoration: none; color: inherit; }
+a.qa-link .gb-sum { display: flex; justify-content: space-between; align-items: center; }
+a.qa-link .gb-sum b { white-space: nowrap; }
+
+/* 목장방 나눔 질문 드롭다운 + 불참자 안내 (2026-12-12) */
+.qa-mok > summary.qa-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; }
+.qa-mok > summary.qa-sum::-webkit-details-marker { display: none; }
+.qa-sum-t { display: flex; flex-direction: column; min-width: 0; }
+.qa-sum-t b { font-size: 1.02rem; }
+.qa-sum-t small { font-size: .76rem; color: #8a8478; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qa-badge { flex: 0 0 auto; font-size: .78rem; font-weight: 800; color: var(--green-d); background: #eef5f0; border-radius: 99px; padding: 5px 11px; }
+.qa-badge.warn { background: #b8862b; color: #fff; }
+.qa-mok[open] > summary.qa-sum { margin-bottom: 12px; }
+.qa-notice { background: #fbf5e6; border: 1.5px solid #ecd9a8; border-radius: 14px; padding: 11px 13px; font-size: .86rem; line-height: 1.6; color: #5a4a22; margin-bottom: 12px; word-break: keep-all; }
+.qa-notice b { color: #8a5f12; }
+.qa-notice span { font-size: .8rem; color: #8a7a55; }
+.qa-absent { width: 100%; margin-top: 14px; }
+.qa-mok .qa-prog { margin: 14px 0 0; }
+.qa-form .hw-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* 목사님께 온 기도 답글 (2026-12-12) */
+.pr-thread { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.pr-cm { background: #f6f4ef; border-radius: 12px; padding: 8px 11px; }
+.pr-cm b { font-size: .78rem; color: #6d675c; }
+.pr-cm p { margin: 3px 0 0; font-size: .88rem; line-height: 1.55; word-break: keep-all; }
+.pr-cm.pc { background: #fbf5e6; border: 1.5px solid #ecd9a8; }
+.pr-cm.pc b { color: #8a5f12; }
+.pr-reply { display: flex; gap: 6px; margin-top: 10px; }
+.pr-reply input { flex: 1; min-width: 0; }
+.pr-reply .btn { flex: 0 0 auto; }

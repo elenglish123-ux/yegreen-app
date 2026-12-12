@@ -6,7 +6,7 @@
   var BULLETINS = window.BULLETINS || [];
   var DATA_ROOT = 'https://elenglish123-ux.github.io/yegreen-site/';
   var KINDS = [['sunday', '주일설교'], ['dawn', '새벽예배'], ['reading', '성경통독'], ['study', '성경공부'], ['friday', '금요철야']];   // 금요철야 = 유튜브 「금요성령집회」 (나연 2026-12-10)
-  var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기', word: '📖 말씀 묵상', qt: '✍️ 필사', gpray: '🙏 목장 기도제목' };
+  var CATS = { grace: '설교 은혜', thanks: '감사', pray: '기도제목', group: '목장 이야기', word: '📖 말씀 묵상', qt: '✍️ 필사', gpray: '🙏 목장 기도제목', qa: '📝 나눔 질문' };
   // 목사님 결정(2026-11-18): 등록 교인만, 가입 승인은 교역자
   var APPROVER = '교역자';   // 이름 대신 「교역자」 (나연 2026-12-05)
   var SENTENCE = '죄에서 멀어져 자유케 되는 교회';
@@ -73,7 +73,7 @@
     try {
       if (!CLOUD) return localStorage.setItem(KEY, JSON.stringify(S));
       // 서버 모드: 이 기기에는 개인 것만 저장 (공유 데이터는 서버가 매번 다시 채움)
-      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge'].forEach(function (k) { keep[k] = S[k]; });
+      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge', 'qaWrite', 'qaOpen'].forEach(function (k) { keep[k] = S[k]; });
       localStorage.setItem(KEY + '-cloud', JSON.stringify(keep));
     } catch (e) {}
   }
@@ -688,7 +688,7 @@
     if (cur) {
       html += '<div class="player"><iframe src="https://www.youtube.com/embed/' + cur.videoId + '?rel=0&playsinline=1" title="' + esc(cur.title) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
         '<div>' + (cur.series ? '<div class="label">' + esc(cur.series) + '</div>' : '') + '<div class="h1">' + esc(cur.title) + '</div><div class="sub">' + [md(cur.date), cur.passage, cur.preacher].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
-        sermonTools(cur) + graceBox(cur);
+        sermonTools(cur) + graceBox(cur) + qaBox(cur);
     }
     // 지난 설교는 3개만 바로(12-05), 나머지는 「더보기」 (나연 2026-11-26)
     function vrow(i) { return '<a class="vrow' + (cur && i.videoId === cur.videoId ? ' on' : '') + '" href="#/sermons?kind=' + kind + '&v=' + i.videoId + '" data-s="' + esc((i.title + ' ' + (i.passage || '')).toLowerCase()) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><b>' + esc(i.title) + '</b><div class="sub">' + [md(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></a>'; }
@@ -741,7 +741,119 @@
         '<button class="btn">은혜 나누기</button></form>' +
       (items ? '<div class="gr-list">' + items + '</div>' : '<p class="sub" style="text-align:center;margin:12px 0 2px">아직 나눈 은혜가 없어요. 첫 은혜를 나눠 주세요 🙏</p>') + '</details>';
   }
-  function postGrace(vid, scope, t, btn, after) {
+  // ---------- 「설교 요약 및 나눔 질문」은 목장방 안에 (고용진 목사님 의견 → 나연 2026-12-12: 목장 안이라야 책임감·참여율) ----------
+  // 그 주 주보 「기도하는 목장」 요약·질문. 답은 cat 'qa', scope 'group', vid 'w'+주보 날짜, head 'Q번호'. 목장 식구만 봄
+  function bulletinFor(cur) { return (window.BULLETINS || []).filter(function (b) { return b.date === cur.date && b.mokjang && b.mokjang.questions; })[0] || null; }
+  function qaWeekBulletin() {
+    var today = dayKey(new Date());
+    return (window.BULLETINS || []).filter(function (b) { return b.date <= today && b.mokjang && b.mokjang.questions; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; })[0] || null;
+  }
+  function qaParts(b) {
+    var M = b.mokjang;
+    return { qs: String(M.questions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean), paras: String(M.summary || '').split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean) };
+  }
+  function qaPosts(b, group) { return S.posts.filter(function (p) { return p.cat === 'qa' && p.vid === 'w' + b.date && !p.hidden && (CLOUD ? canSee(p) : p.group === group); }); }
+  function qaSeed(b, group, names) {
+    if (CLOUD || !names || names.length < 4) return;
+    var k = b.date + group; S.qaSeed = S.qaSeed || {}; if (S.qaSeed[k]) return; S.qaSeed[k] = 1;
+    S.posts.push(
+      { id: 'qs1' + k, cat: 'qa', vid: 'w' + b.date, head: 'Q1', scope: 'group', group: group, author: names[2], text: '(예시) 모임에 못 가서 여기 남겨요. 요즘 일이 많아 지쳐 있었는데, 주님이 다시 일으키신다는 말씀에 힘을 얻었어요. 이번 주는 새벽 기도부터 다시 시작해 보려고요.', at: '어제', count: 3, reacted: false, comments: [] },
+      { id: 'qs2' + k, cat: 'qa', vid: 'w' + b.date, head: 'Q3', scope: 'group', group: group, author: names[3], text: '(예시) 혼자 지내시는 옆집 할머니께 이번 주에 반찬을 조금 나눠 드리기로 했어요.', at: '2일 전', count: 5, reacted: false, comments: [] },
+      { id: 'qs3' + k, cat: 'qa', vid: 'w' + b.date, head: 'Q2', scope: 'group', group: group, author: names[0], text: '(예시) 저는 휴대폰 보는 시간을 정돈해야겠어요. 자기 전 30분은 말씀 읽는 시간으로 바꿔 볼게요.', at: '3일 전', count: 4, reacted: false, comments: [] });
+    save();
+  }
+  // 목장방 카드: 드롭다운으로 접어 둠, 답 칸은 모임에 못 온 분에게만 (나연 2026-12-12)
+  function mokQaCard(group, names) {
+    var b = qaWeekBulletin(); if (!b || !group) return '';
+    qaSeed(b, group, names);
+    var P = qaParts(b), list = qaPosts(b, group), who = {}, wk = 'w' + b.date;
+    list.forEach(function (x) { who[x.mine ? S.me.name : x.author] = 1; });
+    var done = Object.keys(who), d = new Date(b.date + 'T00:00:00');
+    var absent = (S.meeting && S.meeting.going === false) || (S.qaWrite || {})[wk];
+    var wrote = list.some(function (x) { return x.mine; });
+    var notice = '<div class="qa-notice">🙏 <b>목장 모임에 참석하지 못한 성도님</b>은 아래 질문에 꼭 답을 남겨 주세요.<br><span>모임에서 함께 나누신 분은 읽고 아멘으로 응원해 주세요.</span></div>';
+    var sum = P.paras.length ? '<details class="qa-more"><summary>📖 말씀 요약 보기</summary>' + P.paras.map(function (x) { return '<p class="qa-p">' + esc(x) + '</p>'; }).join('') + '</details>' : '';
+    var qhtml = '<div class="qa-h">나눔 질문</div><ol class="qa-qs">' + P.qs.map(function (q, i) {
+      var n = list.filter(function (p) { return p.head === 'Q' + (i + 1); }).length;
+      return '<li><span>' + esc(q) + '</span>' + (absent ? '<button type="button" class="qa-ans" data-qa="' + (i + 1) + '">✏️ 답하기' + (n ? ' · ' + n + '명' : '') + '</button>' : '') + '</li>';
+    }).join('') + '</ol>';
+    var form = absent ? '<form id="qaForm" class="qa-form" data-vid="' + wk + '">' +
+      '<div class="chips qa-pick" id="qaPick">' + P.qs.map(function (q, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-q="' + (i + 1) + '">' + (i + 1) + '번 질문</button>'; }).join('') + '</div>' +
+      '<textarea name="t" rows="3" maxlength="1000" required placeholder="질문에 대한 내 생각을 목장 식구들과 나눠 주세요."></textarea>' +
+      '<div class="hw-row"><span class="sub" style="font-size:.78rem">🏡 우리 목장 식구만 봐요</span><button class="btn small">나누기</button></div></form>'
+      : '<button type="button" class="btn ghost qa-absent" data-qaabsent="' + wk + '">이번 모임에 못 갔어요 · 답 쓰기 ✏️</button>';
+    var writers = done.length ? '<div class="qa-prog"><div class="qa-prog-t"><b>' + done.length + '명</b>이 답을 나눴어요</div><div class="qa-who">' + done.map(function (n) { return '<span class="on">✓ ' + esc(n) + '</span>'; }).join('') + '</div></div>' : '';
+    var items = list.map(function (x) {
+      return '<div class="gr-item"><div class="gr-top"><span class="qa-tag">' + esc(String(x.head || '').replace('Q', '')) + '번</span><b>' + (x.mine ? '나' : esc(x.author || '')) + '</b><span>' + esc(x.at) + '</span></div>' +
+        '<p>' + esc(String(x.text || '')) + '</p><div class="row">' +
+        (!x.mine ? '<button class="btn small' + (x.reacted ? '' : ' ghost') + '" data-gamen="' + x.id + '">🙌 아멘 ' + (x.count || 0) + '</button>' : (x.count ? '<span class="sub" style="font-size:.8rem">🙌 ' + x.count + '명이 아멘했어요</span>' : '')) +
+        (x.mine ? '<button class="btn small ghost" data-gdel="' + x.id + '" style="flex:0 0 auto">지우기</button>' : '') + '</div></div>';
+    }).join('');
+    var open = S.qaOpen === wk || /[?&]qa=1/.test(location.hash);
+    return '<details class="card qa-box qa-mok" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="qa-sum"><span class="qa-sum-t"><b>📝 이번 주 나눔 질문</b><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' 설교 · ' + esc(b.title || '') + '</small></span>' +
+      '<span class="qa-badge' + (absent && !wrote ? ' warn' : '') + '">' + (absent && !wrote ? '답 남기기 ›' : done.length + '명 나눔 ›') + '</span></summary>' +
+      notice + sum + qhtml + form + writers +
+      (items ? '<div class="qa-h">목장 식구들의 답 <small>' + list.length + '개</small></div><div class="gr-list">' + items + '</div>' : '') + '</details>';
+  }  // 말씀 화면: 은혜 칸 아래 「설교 요약 및 나눔 질문」 드롭다운, 여기서도 답을 나눔 (나연 2026-12-12 시안)
+  // 답은 목장방 카드와 같은 자리(vid 'w'+주보 날짜)에 쌓임. 목장/교회 전체 골라서
+  function qaBox(cur) {
+    var b = bulletinFor(cur); if (!b || !S.me || !S.me.approved) return '';
+    var P = qaParts(b), wk = 'w' + b.date;
+    var list = S.posts.filter(function (p) { return p.cat === 'qa' && p.vid === wk && !p.hidden && canSee(p); });
+    var who = {}; list.forEach(function (x) { who[x.mine ? 'me' : x.author] = 1; });
+    var sum = P.paras.length ? '<div class="qa-h">말씀 요약</div><p class="qa-p">' + esc(P.paras[0]) + '</p>' +
+      (P.paras.length > 1 ? '<details class="qa-more"><summary>요약 더 보기</summary>' + P.paras.slice(1).map(function (x) { return '<p class="qa-p">' + esc(x) + '</p>'; }).join('') + '</details>' : '') : '';
+    var qhtml = '<div class="qa-h">나눔 질문</div><ol class="qa-qs">' + P.qs.map(function (q, i) {
+      var n = list.filter(function (p) { return p.head === 'Q' + (i + 1); }).length;
+      return '<li><span>' + esc(q) + '</span><button type="button" class="qa-ans" data-qa="' + (i + 1) + '">✏️ 답하기' + (n ? ' · ' + n + '명' : '') + '</button></li>';
+    }).join('') + '</ol>';
+    var form = '<form id="qaForm" class="qa-form" data-vid="' + wk + '">' +
+      '<div class="chips qa-pick" id="qaPick">' + P.qs.map(function (q, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-q="' + (i + 1) + '">' + (i + 1) + '번 질문</button>'; }).join('') + '</div>' +
+      '<textarea name="t" rows="3" maxlength="1000" required placeholder="질문에 대한 내 생각을 나눠 주세요. 목장 모임에 못 오셨어도 여기서 나눌 수 있어요."></textarea>' +
+      '<div class="hw-row"><div class="chips" id="qaScope" style="margin:0">' + [['group', '🏡 우리 목장'], ['all', '⛪ 교회 전체']].map(function (x, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<button class="btn small">나누기</button></div></form>';
+    var items = list.map(function (x) {
+      return '<div class="gr-item"><div class="gr-top"><span class="qa-tag">' + esc(String(x.head || '').replace('Q', '')) + '번</span><b>' + (x.mine ? '나' : esc(x.author || '')) + '</b><span>' + esc(x.at) + '</span><span class="ph-scope">' + wscopeOf(x.scope)[1] + '</span></div>' +
+        '<p>' + esc(String(x.text || '')) + '</p><div class="row">' +
+        (!x.mine ? '<button class="btn small' + (x.reacted ? '' : ' ghost') + '" data-gamen="' + x.id + '">🙌 아멘 ' + (x.count || 0) + '</button>' : (x.count ? '<span class="sub" style="font-size:.8rem">🙌 ' + x.count + '명이 아멘했어요</span>' : '')) +
+        (x.mine ? '<button class="btn small ghost" data-gdel="' + x.id + '" style="flex:0 0 auto">지우기</button>' : '') + '</div></div>';
+    }).join('');
+    var open = S.qaOpen === wk || /[?&]q=1/.test(location.hash);
+    return '<details class="card grace-box qa-box" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="gb-sum"><b>📝 설교 요약 및 나눔 질문</b><span>' + Object.keys(who).length + '명 · 나누기 ›</span></summary>' +
+      sum + qhtml + form +
+      (items ? '<div class="qa-h">나눈 답 <small>' + list.length + '개</small></div><div class="gr-list">' + items + '</div>' : '<p class="sub" style="text-align:center;margin:12px 0 2px">아직 나눈 답이 없어요. 첫 답을 나눠 주세요 🙏</p>') + '</details>';
+  }  function bindQa() {
+    var mqd = $('#mokQa');
+    if (mqd) {
+      mqd.ontoggle = function () { S.qaOpen = mqd.open ? mqd.dataset.wk : null; save(); };
+      var ab = $('[data-qaabsent]'); if (ab) ab.onclick = function () { S.qaWrite = S.qaWrite || {}; S.qaWrite[ab.dataset.qaabsent] = 1; S.qaOpen = ab.dataset.qaabsent; save(); route(); setTimeout(function () { var f2 = $('#qaForm'); if (f2) { f2.scrollIntoView({ block: 'center' }); f2.t.focus({ preventScroll: true }); } }, 120); };
+    }    var f = $('#qaForm'); if (!f) return;
+    if (/[?&]qa=1/.test(location.hash)) setTimeout(function () { var bx = $('#mokQa'); if (bx) window.scrollTo(0, bx.getBoundingClientRect().top + window.scrollY - 70); }, 150);
+    var mq = $('#mokQa');
+    if (mq) {
+      mq.querySelectorAll('[data-gamen]').forEach(function (b) { b.onclick = function () { react(b.dataset.gamen); route(); }; });
+      mq.querySelectorAll('[data-gdel]').forEach(function (b) { b.onclick = function () {
+        if (!confirm('이 답을 지울까요? 되돌릴 수 없어요.')) return;
+        var p = S.posts.filter(function (x) { return x.id === b.dataset.gdel; })[0]; if (!p) return;
+        if (CLOUD) { put(YG.removePost(p), '지웠어요'); return; }
+        S.posts = S.posts.filter(function (x) { return x !== p; }); save(); route();
+      }; });
+    }    var pick = function (n) { $('#qaPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.dataset.q === String(n)); }); };
+    $('#qaPick').onclick = function (e) { var c = e.target.closest('[data-q]'); if (c) pick(c.dataset.q); };
+    var qsc = $('#qaScope'); if (qsc) qsc.onclick = function (e) { var c = e.target.closest('[data-v]'); if (!c) return; qsc.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x === c); }); };
+    document.querySelectorAll('[data-qa]').forEach(function (b) { b.onclick = function () { pick(b.dataset.qa); f.scrollIntoView({ block: 'center', behavior: 'smooth' }); f.t.focus({ preventScroll: true }); }; });
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var t = f.t.value.trim(); if (!t) return;
+      var sc = $('#qaScope .on') ? $('#qaScope .on').dataset.v : 'group';
+      var q = 'Q' + $('#qaPick .on').dataset.q, msg = (sc === 'all' ? '교회와' : '목장 식구들과') + ' 나눔 질문 답을 나눴어요 📝';
+      if (sc === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
+      S.qaOpen = f.dataset.vid;
+      if (CLOUD) { f.querySelector('.btn').disabled = true; put(YG.addPost({ cat: 'qa', scope: sc, text: t, vid: f.dataset.vid, head: q }), msg); return; }
+      S.posts.unshift({ id: 'p' + Date.now(), cat: 'qa', vid: f.dataset.vid, head: q, scope: sc, group: sc === 'group' ? S.me.group : undefined, author: S.me.name, text: t, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+      save(); toast(msg); route();
+    };
+  }  function postGrace(vid, scope, t, btn, after) {
     if (scope === 'me') { var l = graces(); l.unshift({ id: 'gr' + Date.now(), vid: vid, text: t, at: md(dayKey(new Date())) }); try { localStorage.setItem(GKEY, JSON.stringify(l)); } catch (x) {} toast('나만 보는 은혜로 저장했어요 🔒'); after ? after() : route(); return; }
     if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
     var msg = scope === 'group' ? '목장 식구들과 은혜를 나눴어요 🏡' : '교회와 은혜를 나눴어요 ⛪';
@@ -940,7 +1052,7 @@
     if (sub === 'group') { setTimeout(gpRemind, 0); return segs(sub) + groupRoom(q); }
     var f = q.cat === 'pray' || q.cat === 'grace' ? 'all' : q.cat || 'all';   // 설교 은혜는 나눔에서 뺌, 말씀 페이지에만 (나연 2026-12-05)
       // 기도제목 칩은 뺌: 기도는 기도 공간에서 (전체 목록에는 계속 나옴, 나연 2026-11-26)
-    var list = S.posts.filter(function (p) { return p.scope !== 'group' && p.scope !== 'qt' && p.scope !== 'sg' && p.cat !== 'grace' && canSee(p) && (f === 'all' || p.cat === f || p.notice); });
+    var list = S.posts.filter(function (p) { return p.scope !== 'group' && p.scope !== 'qt' && p.scope !== 'sg' && p.cat !== 'grace' && p.cat !== 'qa' && canSee(p) && (f === 'all' || p.cat === f || p.notice); });
     list.sort(function (a, b) { return (b.notice ? 1 : 0) - (a.notice ? 1 : 0); });
     var ser = (MEDIA.sunday || [])[0];
     var graceTop = false && ser ? '<a class="card grace" href="#/sermons?v=' + ser.videoId + '&g=1"><div class="label" style="color:#cfe3d6">이번 주 설교 · ' + md(ser.date) + '</div><b>' + esc(ser.title) + '</b><div style="font-size:.88rem;opacity:.85;margin-top:4px">이 설교로 받은 은혜와 이번 주 적용을 나눠 주세요 ✎</div></a>' : '';
@@ -1090,10 +1202,11 @@
     }
     var dg = demoGroup(S.me.group) || { leader: '예시 목자', meet: S.meeting.text, members: ['예시 식구 1', '예시 식구 2', '예시 식구 3'] };
     var m = S.meeting, going = m.going, meetText = m.custom ? m.text : '이번 주 ' + dg.meet;
-    var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && canSee(p); });   // 목장 기도제목은 위 카드에서만
+    var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && p.cat !== 'qa' && canSee(p); });   // 목장 기도제목은 위 카드에서만
     var members = [dg.leader + ' (목자)', S.me.name].concat(dg.members);
     return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장 · 예시</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">목자 ' + esc(dg.leader) + ' · 식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div>' +
         '<button class="gpick-leave" data-leaveg>다른 목장 둘러보기 ›</button></div>' + serveCard(S.me.group) + serveTable(S.me.group) +
+      mokQaCard(S.me.group, [dg.leader].concat(S.me.name && S.me.name !== dg.leader ? [S.me.name] : [], dg.members)) +   // 이번 주 나눔 질문 (2026-12-12)
       gpCard(S.me.group, [dg.leader].concat(S.me.name && S.me.name !== dg.leader ? [S.me.name] : [], dg.members), q, dg.leader) +   // 목자님 줄도 맨 앞에
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div><b style="font-size:1.05rem">' + esc(meetText) + '</b>' +
         '<div class="row" style="margin-top:10px"><button class="btn small' + (going === true ? '' : ' ghost') + '" data-rsvp="yes">참석' + (going === true ? ' ✓' : '') + '</button><button class="btn small' + (going === false ? '' : ' ghost') + '" data-rsvp="no">불참' + (going === false ? ' ✓' : '') + '</button></div>' +
@@ -1163,11 +1276,12 @@
   // 서버 모드 목장방: 실제 식구·모임 공지·참석
   function cloudGroupRoom(q) {
     var m = S.meeting || {}, going = m.going;
-    var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && canSee(p); });   // 목장 기도제목은 위 카드에서만
+    var posts = S.posts.filter(function (p) { return p.scope === 'group' && p.cat !== 'gpray' && p.cat !== 'qa' && canSee(p); });   // 목장 기도제목은 위 카드에서만
     var members = S.groupMembers || [];
     var leaderName = (members.filter(function (x) { return x.role === 'leader'; })[0] || {}).name || ((S.groups || []).filter(function (g) { return g.name === S.me.group; })[0] || {}).leader || '';
     var amLeader = S.me.role !== 'member';
     return '<div class="card group-card"><div class="sub" style="color:#cfe3d6">우리 목장</div><div class="big">' + esc(S.me.group) + '</div><div style="font-size:.9rem;opacity:.85">' + (leaderName ? '목자 ' + esc(leaderName) + ' · ' : '') + '식구 ' + members.length + '명 · 우리 목장 사람만 볼 수 있어요</div></div>' + serveCard(S.me.group) + serveTable(S.me.group) +
+      mokQaCard(S.me.group, members.map(function (x) { return x.name; })) +
       gpCard(S.me.group, (function (ns) { return leaderName && ns.indexOf(leaderName) >= 0 ? [leaderName].concat(ns.filter(function (n) { return n !== leaderName; })) : ns; })(members.map(function (x) { return x.name; })), q, leaderName) +
       '<div class="card meet"><div style="font-size:.8rem;font-weight:800;color:#a07d2c">📌 목장 모임 · 목자가 올려요</div>' +
         (m.text ? '<b style="font-size:1.05rem">' + esc(m.text) + '</b>' +
@@ -1436,7 +1550,7 @@
     if (gf) gf.onsubmit = function (e) { e.preventDefault(); S.me.group = gf.g.value.trim(); save(); route(); };
     document.querySelectorAll('[data-pickg]').forEach(function (b) { b.onclick = function () { S.me.group = b.dataset.pickg; S.meeting = { text: '', going: null }; save(); route(); window.scrollTo(0, 0); }; });
     var lg = $('[data-leaveg]'); if (lg) lg.onclick = function () { S.me.group = ''; save(); route(); window.scrollTo(0, 0); };
-    bindGp();
+    bindGp(); bindQa();
     bindPrayer();
     bindBible();
   }
@@ -1878,7 +1992,7 @@
         '<p class="text" style="margin:6px 0 8px">' + esc(x.text) + '</p>' + (x.img ? '<img class="qt-img pr-img" src="' + esc(x.img) + '" alt="기도 사진" data-qtview="1">' : '') + (x.done ? '' : vowTrack(x)) +
         '<div class="sub" style="font-size:.76rem;margin-bottom:8px">' + esc(x.at) + (x.done ? ' · 🙌 응답됐어요' + (x.doneAt ? ' (' + esc(x.doneAt) + ')' : '') : '') +
           (x.mine && !x.local && x.scope !== 'pastor' && x.count ? ' · 🙏 ' + x.count + '명이 함께 기도했어요' : '') + '</div>' +
-        (acts ? '<div class="row" style="flex-wrap:wrap">' + acts + '</div>' : '') + '</div>';
+        (acts ? '<div class="row" style="flex-wrap:wrap">' + acts + '</div>' : '') + pastorThread(x) + '</div>';
     }
     var form = '<form class="card" id="prayForm" style="display:flex;flex-direction:column;gap:10px"><b>오늘의 기도</b>' +
         '<details class="ph-dd" id="phDD"><summary><span>어떤 기도인가요?</span><b id="phCur">' + pick[2] + ' ' + esc(pick[0] === 'vow' ? '나의 기도 챌린지' : pick[1]) + '</b></summary><div class="ph-pick" id="phPick">' + HSHOW.map(headOf).map(function (h) { return '<button type="button" class="ph-b' + (h[0] === pick[0] ? ' on' : '') + (h[0] === 'etc' ? ' wide' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') +
@@ -1958,8 +2072,32 @@
       (done.length ? '<a class="card" href="#/talk/prayer?t=note&a=1" style="display:block;text-align:center;font-weight:700;color:var(--green-d)">🙌 응답된 기도 ' + done.length + '개는 기도 노트에서 볼 수 있어요 ›</a>' : '') +
       '<p class="sub" style="text-align:center;font-size:.78rem">「나만」으로 적은 기도는 휴대폰을 바꾸거나 앱 데이터를 지우면 함께 지워져요.</p>';
   }
-  function bindPrayer() {
-    var f = $('#prayForm'), prShot = null;   // 기도 사진 (선택, 약 100KB로 줄여서)
+  // ---------- 목사님께 온 기도에 목사님 답글 (고용진 목사님 의견 2026-12-12) ----------
+  // pastorNotes의 comments를 씀(서버 yg_can: 목사님은 수정 가능, 보낸 분은 comments만). 목사님·보낸 분만 봄
+  function pastorThread(x) {
+    if (x.scope !== 'pastor' || !x.post || x.local) return '';
+    var p = x.post, cm = p.comments || [], pastorMe = CLOUD ? S.me.role === 'pastor' : !!S.admin && S.adminRole === 'pastor';
+    if (!pastorMe && !x.mine) return '';
+    var isP = function (c) { return CLOUD ? c.uid && c.uid !== p.uid : !!c.pastor; };
+    var th = cm.map(function (c) {
+      var pc = isP(c);
+      return '<div class="pr-cm' + (pc ? ' pc' : '') + '"><b>' + (pc ? '💌 ' + (pastorMe ? '내 답글' : '목사님 답글') : (x.mine ? '나' : esc(c.author || ''))) + '</b><p>' + esc(c.text) + '</p></div>';
+    }).join('');
+    var can = pastorMe && !x.mine || x.mine && cm.some(isP);
+    var ph = pastorMe && !x.mine ? (cm.some(isP) ? '답글 더 남기기' : '💌 답글 남기기') : '목사님께 한마디 남기기';
+    return (th ? '<div class="pr-thread">' + th + '</div>' : '') +
+      (can ? '<form class="pr-reply" data-preply="' + esc(p.id) + '"><input name="r" maxlength="300" placeholder="' + ph + '"><button class="btn small">보내기</button></form>' : '');
+  }  function bindPrayer() {
+    document.querySelectorAll('[data-preply]').forEach(function (rf) {
+      rf.onsubmit = function (e) {
+        e.preventDefault();
+        var v = rf.r.value.trim(), p = S.posts.filter(function (y) { return y.id === rf.dataset.preply; })[0]; if (!v || !p) return;
+        var pastorMe = CLOUD ? S.me.role === 'pastor' : !!S.admin && S.adminRole === 'pastor';
+        var msg = pastorMe && !p.mine ? '답글을 보냈어요 💌 보낸 분만 볼 수 있어요' : '목사님께 남겼어요 🙏';
+        if (CLOUD) { rf.querySelector('button').disabled = true; put(YG.comment(p, v), msg); return; }
+        p.comments = p.comments || []; p.comments.push({ author: S.me.name, text: v, pastor: pastorMe && !p.mine }); save(); toast(msg); route();
+      };
+    });    var f = $('#prayForm'), prShot = null;   // 기도 사진 (선택, 약 100KB로 줄여서)
     if (f) $('#prFile').onchange = function () {
       var file = this.files && this.files[0]; if (!file) return;
       $('#prPrev').textContent = '사진을 줄이는 중…';
@@ -2554,7 +2692,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210i <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210j <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
