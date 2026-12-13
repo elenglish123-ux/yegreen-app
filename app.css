@@ -783,3 +783,25 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .pr-reply input { flex: 1; min-width: 0; }
 .pr-reply .btn { flex: 0 0 auto; }
 .qa-prev { font-size: .78rem; color: #8a5f12; background: #fbf5e6; border-radius: 10px; padding: 6px 10px; margin: 0 0 4px; }
+
+/* 질문마다 아래에 답 (2026-12-12) */
+.qa-qs2 { gap: 14px; }
+.qa-q { padding-bottom: 12px; border-bottom: 1px dashed #e6e1d6; }
+.qa-q:last-child { border-bottom: 0; }
+.qa-qt { font-size: .9rem; line-height: 1.6; color: #2f3a34; font-weight: 600; word-break: keep-all; }
+.qa-alist { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0 -4px; }
+.qa-a { background: #f6f8f6; border-radius: 12px; padding: 8px 11px; }
+.qa-a-top { display: flex; gap: 6px; align-items: center; font-size: .76rem; color: #8a8478; }
+.qa-a-top b { color: #2f3a34; font-size: .8rem; }
+.qa-a p { margin: 3px 0 4px; font-size: .86rem; line-height: 1.55; word-break: keep-all; }
+.qa-a-act { display: flex; gap: 6px; align-items: center; font-size: .74rem; color: #8a8478; }
+.qa-amen, .qa-del { font: inherit; font-size: .74rem; font-weight: 700; background: #fff; border: 1.2px solid #dbe8df; color: var(--green-d); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.qa-amen.on { background: var(--green-d); color: #fff; border-color: var(--green-d); }
+.qa-del { color: #8a8478; border-color: #e6e1d6; }
+.qa-write { margin: 8px 0 0 -4px; }
+.qa-write > summary { display: inline-block; list-style: none; cursor: pointer; font-size: .78rem; font-weight: 800; color: var(--green-d); background: #f3f7f4; border: 1.5px solid #dbe8df; border-radius: 999px; padding: 4px 11px; }
+.qa-write > summary::-webkit-details-marker { display: none; }
+.qa-write[open] > summary { background: var(--green-d); color: #fff; border-color: var(--green-d); }
+.qa-qform { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+.qa-qform textarea { width: 100%; box-sizing: border-box; }
+.qa-qform .hw-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
