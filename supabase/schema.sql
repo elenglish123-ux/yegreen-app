@@ -93,6 +93,7 @@ create policy docs_read on public.docs for select using (
       or public.yg_sg_leader(data->>'sg')
     when 'missionNews' then public.yg_approved()
     when 'family' then public.yg_approved()   -- 교우 동정 (2026-11-26)
+    when 'board' then public.yg_approved()   -- 게시판 (2026-12-18)
     when 'challenges' then public.yg_approved()
     when 'settings' then public.yg_approved()
     when 'reads' then public.yg_approved()
@@ -317,6 +318,15 @@ begin
       return (staff or public.yg_sg_leader(o->>'sg')) and public.yg_only(o, n, array['reply', 'replyBy', 'replyTs']);
     else return staff or (ok and o->>'uid' = u); end if;
 
+  elsif c = 'board' then   -- 게시판 (2026-12-18): 목사님·관리자만 올리고 지움. 올린 뒤에는 고정만 바꿈
+    if not staff then return false; end if;
+    if kind = 'delete' then return true; end if;
+    if jsonb_typeof(n->'pin') is distinct from 'boolean' then return false; end if;
+    if kind = 'update' then return public.yg_only(o, n, array['pin']); end if;
+    return public.yg_changed('{}'::jsonb, n) <@ array['title', 'text', 'img', 'pin', 'ts']
+      and public.yg_str(n->'title', 40) and btrim(n->>'title') <> '' and public.yg_opt(n->'text', 3000) and public.yg_opt(n->'img', 400000)
+      and (coalesce(btrim(n->>'text'), '') <> '' or coalesce(n->>'img', '') <> '');
+
   elsif c in ('missionNews', 'family', 'challenges', 'settings', 'site') then
     return staff;
 
@@ -388,6 +398,8 @@ begin
   if kind <> 'delete' then
     if kind = 'create' and p_col in ('posts', 'pastorNotes') then
       n := n || jsonb_build_object('author', nm, 'ts', t);
+    elsif kind = 'create' and p_col = 'board' then
+      n := n || jsonb_build_object('ts', t);
     elsif kind = 'create' and p_col = 'notices' then
       n := n || jsonb_build_object('by', nm, 'ts', t);
     elsif p_col = 'answers' then
@@ -403,7 +415,7 @@ begin
       end if;
     end if;
     -- 묶음마다 전체 크기 한도
-    cap := case when p_col in ('posts', 'pastorNotes') then 2500000 when p_col = 'push' then 4000 else 60000 end;
+    cap := case when p_col in ('posts', 'pastorNotes') then 2500000 when p_col = 'board' then 450000 when p_col = 'push' then 4000 else 60000 end;
     if octet_length(n::text) > cap then raise exception 'too-big' using errcode = '42501'; end if;
   end if;
 
@@ -414,7 +426,7 @@ begin
   if kind = 'create' and (the_id ~ '["''<>&\\]' or char_length(the_id) > 120) then
     raise exception 'bad-id' using errcode = '42501';
   end if;
-  if kind <> 'delete' and p_col in ('posts', 'pastorNotes') and coalesce(n->>'img', '') <> '' and (n->>'img') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' then
+  if kind <> 'delete' and p_col in ('posts', 'pastorNotes', 'board') and coalesce(n->>'img', '') <> '' and (n->>'img') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' then
     raise exception 'bad-img' using errcode = '42501';
   end if;
 

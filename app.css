@@ -839,3 +839,11 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .bd-home { display: flex; align-items: center; gap: 8px; padding-top: 12px; padding-bottom: 12px; }
 .bd-home b { flex: 1; min-width: 0; } .bd-home small { color: #c9502a; font-weight: 700; }
 .chips.c5 { gap: 5px; } .chips.c5 .chip { padding: 7px 11px; }
+/* 설교 시리즈 (2026-12-18) */
+.srow .thumb { position: relative; } .sr-n { position: absolute; right: 5px; bottom: 5px; background: rgba(0,0,0,.72); color: #fff; font-size: .72rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; } .sr-no { display: inline-block; font-size: .74rem; font-weight: 700; color: var(--green-d); }
+.chips.cser { gap: 5px; } .chips.cser .chip { flex: 1 0 auto; text-align: center; justify-content: center; padding: 8px 6px; font-size: .84rem; white-space: nowrap; }
+/* 게시판: 다른 칸과 다른 성격이라 파란색 (나연 2026-12-18) */
+.chips.c5 { gap: 4px; } .chips.c5 .chip { flex: 1 0 auto; text-align: center; padding: 8px 6px; font-size: .84rem; white-space: nowrap; }
+.chip.bd-chip { background: #e8f1fa; border-color: #a9c9e6; color: #1f5f94; } .chip.bd-chip.on { background: #1f5f94; border-color: #1f5f94; color: #fff; }
+.bd-zone { --bd: #1f5f94; display: flex; flex-direction: column; gap: 12px; } .card.bd-zone { display: block; }
+.bd-zone .bd-item { border-left: 4px solid #7fb0da; } .bd-zone .bd-ic, .bd-zone .bd-table th { background: #e8f1fa; color: var(--bd); } .bd-zone .label { color: var(--bd); } .bd-zone .btn.ghost { color: var(--bd); border-color: var(--bd); }

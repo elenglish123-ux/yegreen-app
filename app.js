@@ -69,7 +69,7 @@
   // 「나만 보기」 글과 신앙 기록은 계정마다 따로 저장 (2026-12-17): 칸 이름 뒤에 ~내uid 가 붙음. 큰 글씨·첫 안내만 휴대폰 공통
   var DKEY = 'yegreen-device-v1', ACCT = '', ASKOLD = false;
   var PRIV = ['yegreen-prayer-v1', 'yegreen-word-v1', 'yegreen-qt-v1', 'yegreen-grace-v1'];   // 기도·묵상·필사·설교 은혜
-  var KEEP = ['alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge', 'qaWrite', 'qaOpen', 'oldNo'];
+  var KEEP = ['alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge', 'qaWrite', 'qaOpen', 'oldNo', 'boardRead'];
   function getJ(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function pkey(base) { return CLOUD ? base + '~' + (ACCT || 'none') : base; }
   function privGet(base) { return CLOUD && !ACCT ? [] : getJ(pkey(base)) || []; }
@@ -726,19 +726,60 @@
   }
 
   // ---------- 말씀 ----------
+  // 설교 시리즈 (나연 2026-12-18): series.js + 홈페이지 설교 목록의 새 편([이름N])을 이어 붙임. 최근 시리즈부터
+  var SERIES = (function () {
+    var out = (window.SERIES || []).map(function (s) { return { name: s.name, items: s.items.slice() }; }), key = function (n) { return n.replace(/\s/g, ''); };
+    (MEDIA.sunday || []).concat(MEDIA.friday || []).forEach(function (v) {
+      var m = String(v.series || '').match(/^(.+?)\s*(?:시리즈)?\s*(\d{1,3})편?$/); if (!m) return;
+      var s = out.filter(function (x) { return key(x.name) === key(m[1]); })[0], no = +m[2];
+      if (!s) { s = { name: m[1].trim(), items: [] }; out.push(s); }
+      if (s.items.some(function (x) { return x.no === no || x.videoId === v.videoId; })) return;
+      s.items.push({ no: no, videoId: v.videoId, date: v.date, title: v.title, passage: v.passage, preacher: v.preacher });
+    });
+    out.forEach(function (s) {
+      s.items.sort(function (a, b) { return a.no - b.no; });
+      s.items.forEach(function (i) { i.label = s.name + ' ' + i.no + '편'; });
+      s.last = s.items.reduce(function (d, i) { return i.date > d ? i.date : d; }, '');
+    });
+    return out.sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; });
+  })();
+  function ymd(d) { return d ? d.slice(0, 4) + '.' + (+d.slice(5, 7)) + '.' + (+d.slice(8, 10)) : ''; }
+  function seriesSpan(s) {
+    var ds = s.items.map(function (i) { return i.date; }).filter(Boolean).sort(); if (!ds.length) return '';
+    var a = ds[0], b = ds[ds.length - 1], f = function (d) { return d.slice(0, 4) + '년 ' + (+d.slice(5, 7)) + '월'; };
+    return a.slice(0, 7) === b.slice(0, 7) ? f(a) : f(a) + ' ~ ' + (a.slice(0, 4) === b.slice(0, 4) ? (+b.slice(5, 7)) + '월' : f(b));
+  }
+  function seriesList() {
+    return '<div class="sec-title" style="margin:6px 0 0"><b>설교 시리즈</b><span class="sub">' + SERIES.length + '개</span></div><div class="vlist" id="vlist">' + SERIES.map(function (s) {
+      var txt = s.name + ' ' + s.items.map(function (i) { return i.title + ' ' + (i.passage || ''); }).join(' ');
+      return '<a class="vrow srow" href="#/sermons?kind=series&s=' + encodeURIComponent(s.name) + '" data-s="' + esc(txt.toLowerCase()) + '"><div class="thumb" style="background-image:url(' + thumb(s.items[0].videoId) + ')"><span class="sr-n">' + s.items.length + '편</span></div><div><b>' + esc(s.name) + '</b><div class="sub">' + esc(seriesSpan(s)) + '</div></div></a>';
+    }).join('') + '</div>';
+  }
+  var PLAY = false;   // 목록에서 눌러 들어왔을 때만 바로 재생
   function sermons(q) {
     var kind = q.kind || 'sunday', list = MEDIA[kind] || [];
     var all = [].concat.apply([], KINDS.map(function (k) { return (MEDIA[k[0]] || []).map(function (i) { return { item: i, kind: k[0] }; }); }));
     var hit = q.v && all.filter(function (x) { return x.item.videoId === q.v; })[0];
     if (hit && !q.kind) { kind = hit.kind; list = MEDIA[kind] || []; }
-    var cur = hit ? hit.item : list[0];
+    var ser = null, sv = q.v && [].concat.apply([], SERIES.map(function (s) { return s.items.map(function (i) { return { s: s, i: i }; }); })).filter(function (x) { return x.i.videoId === q.v; })[0];
+    if (kind === 'series') ser = SERIES.filter(function (s) { return s.name === q.s; })[0] || (sv && sv.s) || null;
+    else if (!hit && sv) { kind = 'series'; ser = sv.s; }
+    if (kind === 'series') hit = null;
+    var cur = hit ? hit.item : list[0], play = PLAY; PLAY = false;
+    if (ser) { var si = ser.items.filter(function (i) { return i.videoId === q.v; })[0] || ser.items[0]; cur = { videoId: si.videoId, date: si.date, title: si.title, passage: si.passage, preacher: si.preacher, series: si.label, full: true }; list = ser.items; }
     renderTop({ title: '말씀', right: '<button class="icon-btn" data-search aria-label="검색">' + svg('search', 2) + '</button>' });
-    var html = '<div class="chips">' + KINDS.filter(function (k) { return k[0] !== 'reading' || kind === 'reading'; }).map(function (k) { return '<a class="chip' + (k[0] === kind ? ' on' : '') + '" href="#/sermons?kind=' + k[0] + '">' + k[1] + '</a>'; }).join('') + '</div>' +
+    var html = '<div class="chips cser">' + KINDS.filter(function (k) { return k[0] !== 'reading' || kind === 'reading'; }).map(function (k) { return '<a class="chip' + (k[0] === kind ? ' on' : '') + '" href="#/sermons?kind=' + k[0] + '">' + k[1] + '</a>'; }).join('') + '<a class="chip' + (kind === 'series' ? ' on' : '') + '" href="#/sermons?kind=series">시리즈</a></div>' +
       '<input id="sq" placeholder="제목·본문으로 찾기" hidden>';
     if (cur) {
-      html += '<div class="player"><iframe src="https://www.youtube.com/embed/' + cur.videoId + '?rel=0&playsinline=1" title="' + esc(cur.title) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
-        '<div>' + (cur.series ? '<div class="label">' + esc(cur.series) + '</div>' : '') + '<div class="h1">' + esc(cur.title) + '</div><div class="sub">' + [md(cur.date), cur.passage, cur.preacher].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+      html += '<div class="player"><iframe src="https://www.youtube.com/embed/' + cur.videoId + '?rel=0&playsinline=1' + (play ? '&autoplay=1' : '') + '" title="' + esc(cur.title) + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
+        '<div>' + (cur.series ? '<div class="label">' + esc(cur.series) + '</div>' : '') + '<div class="h1">' + esc(cur.title) + '</div><div class="sub">' + [cur.full ? ymd(cur.date) : md(cur.date), cur.passage, cur.preacher].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
         sermonTools(cur) + graceBox(cur) + qaBox(cur);
+    }
+    if (kind === 'series') {
+      if (!ser) return html + seriesList();
+      return html + '<div class="sec-title" style="margin:6px 0 0"><b>' + esc(ser.name) + '</b><a href="#/sermons?kind=series">시리즈 목록</a></div><div class="vlist" id="vlist">' + ser.items.map(function (i) {
+        return '<a class="vrow' + (i.videoId === cur.videoId ? ' on' : '') + '" href="#/sermons?kind=series&s=' + encodeURIComponent(ser.name) + '&v=' + i.videoId + '" data-s="' + esc((i.title + ' ' + (i.passage || '')).toLowerCase()) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><span class="sr-no">' + i.no + '편</span><b>' + esc(i.title) + '</b><div class="sub">' + [ymd(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></a>';
+      }).join('') + '</div>';
     }
     // 지난 설교는 3개만 바로(12-05), 나머지는 「더보기」 (나연 2026-11-26)
     function vrow(i) { return '<a class="vrow' + (cur && i.videoId === cur.videoId ? ' on' : '') + '" href="#/sermons?kind=' + kind + '&v=' + i.videoId + '" data-s="' + esc((i.title + ' ' + (i.passage || '')).toLowerCase()) + '"><div class="thumb" style="background-image:url(' + thumb(i.videoId) + ')"></div><div><b>' + esc(i.title) + '</b><div class="sub">' + [md(i.date), i.passage].filter(Boolean).map(esc).join(' · ') + '</div></div></a>'; }
@@ -926,6 +967,14 @@
     var sn = $('#sNote'); if (sn) { var tmr; sn.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { S.notes = S.notes || {}; if (sn.value.trim()) S.notes[sn.dataset.vid] = sn.value; else delete S.notes[sn.dataset.vid]; save(); var m = $('#sNoteMsg'); if (m) m.textContent = '저장했어요 ✓'; }, 500); }; }
     var sd = $('[data-sdone]'); if (sd) sd.onclick = function () { S.sermonDone = S.sermonDone || {}; var v = sd.dataset.sdone; if (S.sermonDone[v]) delete S.sermonDone[v]; else S.sermonDone[v] = dayKey(new Date()); save(); route(); if (S.sermonDone[v]) toast('이번 주 말씀을 들었어요 ▶️'); };   // 신앙 루틴 「이번 주 말씀」
     var b = $('[data-search]'), input = $('#sq');
+    // 목록에서 누르면 맨 위 영상이 보이게 올리고 바로 재생 (나연 2026-12-18: 「아래 영상 클릭하면 재생이 안 돼」)
+    document.querySelectorAll('#vlist a.vrow').forEach(function (a) {
+      a.onclick = function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        PLAY = /[?&]v=/.test(a.getAttribute('href')); TAB_TOP = true;
+        if (a.hash === location.hash) { e.preventDefault(); route(); }
+      };
+    });
     bindGrace();
     if (!b) return;
     b.onclick = function () { input.hidden = !input.hidden; if (!input.hidden) input.focus(); };
@@ -940,7 +989,8 @@
   function news(q) {
     var tab = ['jubo', 'mission', 'family'].concat(BOARD ? ['board'] : []).indexOf(q.tab) >= 0 ? q.tab : 'notice';   // 사진 칸은 빼고 선교 소식을 넣음 (나연 2026-11-25)
     renderTop({ title: '교회 소식', bell: true });
-    var html = '<div class="chips' + (BOARD ? ' c5' : '') + '">' + [['notice', '광고']].concat(BOARD ? [['board', '게시판']] : [], [['jubo', '주보'], ['family', '교우 동정'], ['mission', '선교 소식']]).map(function (t) { return '<a class="chip' + (t[0] === tab ? ' on' : '') + '" href="#/news?tab=' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
+    // 게시판은 맨 끝, 파란색으로 다른 성격임을 보여 줌 (나연 2026-12-18)
+    var html = '<div class="chips c5">' + [['notice', '광고'], ['jubo', '주보'], ['family', '교우 동정'], ['mission', '선교 소식'], ['board', '게시판']].map(function (t) { return '<a class="chip' + (t[0] === 'board' ? ' bd-chip' : '') + (t[0] === tab ? ' on' : '') + '" href="#/news?tab=' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     var b = BULLETINS[0];
     if (tab === 'notice') {
       html += bulletinNews().map(function (n, i) {
@@ -953,7 +1003,7 @@
       }).join('') || '<p class="empty">아직 올라온 소식이 없어요.</p>';
       if (b) html += '<p class="sub" style="text-align:center">' + md(b.date) + ' 주보 기준</p>';
     } else if (tab === 'board') {
-      html += boardBody();
+      html += '<div class="bd-zone">' + boardBody() + '</div>';
     } else if (tab === 'jubo') {
       html += b ? juboText(b) : '<p class="empty">아직 올라온 주보가 없어요.</p>';
     } else {
@@ -963,9 +1013,10 @@
     return html;
   }
   // ---------- 게시판 (나연 2026-12-17 시안): 목장 확인표·십계명처럼 오래 두고 찾아보는 것 ----------
-  // 서버 규칙(docs_read·yg_can)에 'board' 묶음을 넣기 전이라 실제 앱에서는 안 보임. 넣은 뒤 BOARD = true
-  var BOARD = !CLOUD;
+  // 2026-12-18: 서버 묶음 'board'(schema.sql). 교인 모두 보고, 목사님·관리자만 올림. 예시 글은 시안에서만
+  var BOARD = true;
   function boardSeed() {
+    if (CLOUD) { S.board = S.board || []; return; }
     if (S.board) return;
     var now = Date.now(), day = 864e5;
     S.board = [
@@ -1004,7 +1055,7 @@
     var x = boardList().filter(function (y) { return y.id === id; })[0];
     renderTop({ back: '게시판', white: true });
     if (!BOARD || !x) return '<p class="empty">게시물을 찾을 수 없어요.</p>';
-    return '<div class="card"><div class="label">' + (x.pin ? '📌 늘 보는 자료 · ' : '') + md(dayKey(new Date(x.ts))) + '</div><div class="h1" style="margin:4px 0 12px">' + esc(x.title) + '</div>' +
+    return '<div class="card bd-zone"><div class="label">' + (x.pin ? '📌 늘 보는 자료 · ' : '') + md(dayKey(new Date(x.ts))) + '</div><div class="h1" style="margin:4px 0 12px">' + esc(x.title) + '</div>' +
       (x.img ? '<a href="' + esc(x.img) + '" data-zoom="' + esc(x.img) + '"><img class="bd-img" src="' + esc(x.img) + '" alt="' + esc(x.title) + '"></a><p class="sub" style="text-align:center">🔍 누르면 크게 보여요</p>' : '') +
       '<div class="bd-body">' + boardText(x.text) + '</div></div>';
   }
@@ -1028,17 +1079,22 @@
   }
   function bindBoard() {
     var f = $('#bdForm'); if (!f) return;
-    $('#bdFile').onchange = function () { var x = this.files[0]; if (x) shrinkPhoto(x, function (u) { if (!u) return toast('이 사진은 열 수 없어요.'); bdShot = u; $('#bdPrev').innerHTML = '<img src="' + u + '" alt="" style="max-height:140px;border-radius:10px">'; }); };
+    $('#bdFile').onchange = function () { var x = this.files[0]; if (x) shrinkPhoto(x, function (u) { if (!u) return toast('이 사진은 열 수 없어요.'); bdShot = u; $('#bdPrev').innerHTML = '<img src="' + u + '" alt="" style="max-height:140px;border-radius:10px">'; }, true); };
     f.onsubmit = function (e) {
       e.preventDefault();
       var d = { id: 'b' + Date.now(), title: f.title.value.trim(), text: f.text.value.trim(), img: bdShot, pin: f.pin.checked, ts: Date.now() };
       if (!d.title) return toast('제목을 적어 주세요.');
       if (!d.text && !d.img) return toast('사진이나 내용을 넣어 주세요.');
+      if (CLOUD) {
+        var go = f.querySelector('.btn'); go.disabled = true;
+        YG.addBoard({ title: d.title, text: d.text, img: d.img, pin: d.pin }).then(function () { toast('게시판에 올렸어요 📌'); location.hash = '#/news?tab=board'; }, function (er) { console.warn(er); go.disabled = false; toast('올리지 못했어요. 인터넷 연결을 확인해 주세요.'); });
+        return;
+      }
       S.board.push(d); save(); toast('게시판에 올렸어요 📌'); location.hash = '#/news?tab=board';
     };
     var find = function (id) { return S.board.filter(function (x) { return x.id === id; })[0]; };
-    document.querySelectorAll('[data-bdpin]').forEach(function (b) { b.onclick = function () { var x = find(b.dataset.bdpin); x.pin = !x.pin; save(); route(); }; });
-    document.querySelectorAll('[data-bddel]').forEach(function (b) { b.onclick = function () { if (!confirm('이 게시물을 지울까요?')) return; S.board = S.board.filter(function (x) { return x.id !== b.dataset.bddel; }); save(); route(); }; });
+    document.querySelectorAll('[data-bdpin]').forEach(function (b) { b.onclick = function () { var x = find(b.dataset.bdpin); if (!x) return; if (CLOUD) { put(YG.pinBoard(x, !x.pin)); return; } x.pin = !x.pin; save(); route(); }; });
+    document.querySelectorAll('[data-bddel]').forEach(function (b) { b.onclick = function () { if (!confirm('이 게시물을 지울까요? 되돌릴 수 없어요.')) return; if (CLOUD) { var dx = find(b.dataset.bddel); if (dx) put(YG.delBoard(dx), '지웠어요'); return; } S.board = S.board.filter(function (x) { return x.id !== b.dataset.bddel; }); save(); route(); }; });
   }
   function newsDetail(i) {
     var n = bulletinNews()[i];
@@ -2374,16 +2430,16 @@
   function qscopeOf(k) { return QSCOPES.filter(function (s) { return s[0] === k; })[0] || QSCOPES[0]; }
   function qts() { return privGet(QKEY); }
   function saveQts(l) { return privSet(QKEY, l); }
-  function shrinkPhoto(file, cb) {
+  function shrinkPhoto(file, cb, big) {
     var rd = new FileReader();
     rd.onload = function () {
       var im = new Image();
       im.onload = function () {
-        var max = 1200, w = im.width, h = im.height, s = Math.min(1, max / Math.max(w, h));
+        var max = big ? 1600 : 1200, lim = big ? 320000 : 140000, w = im.width, h = im.height, s = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
         var q = 0.62, url = c.toDataURL('image/jpeg', q);
-        while (url.length > 140000 && q > 0.3) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }   // 약 100KB 안쪽
+        while (url.length > lim && q > 0.3) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }   // 약 100KB 안쪽
         cb(url);
       };
       im.onerror = function () { cb(null); };
@@ -2860,7 +2916,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1217h <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -2897,7 +2953,7 @@
     ['send', '📣', '알림 보내기', '공지·긴급 알림, 목장 알림', ['pastor', 'admin', 'leader']],
     ['jubo', '📰', '주보·광고', '주보 프로그램에서 온 주보를 앱에 공개', ['pastor', 'admin']],
     ['mission', '🌏', '선교 소식', '나라별 소식·기도제목 올리기', ['pastor', 'admin']],
-    ['board', '📌', '게시판', '목장 확인표·십계명처럼 늘 보는 자료 올리기', !CLOUD ? ['pastor', 'admin'] : []],   // 서버 준비 뒤 열기
+    ['board', '📌', '게시판', '목장 확인표·십계명처럼 늘 보는 자료 올리기', ['pastor', 'admin']],
     ['family', '🤝', '교우 동정', '결혼·출산·소천·입원 소식 올리기', ['pastor', 'admin']],
     ['groups', '🏠', '목장 관리', '목장 만들기, 목자 정하기, 식구 배정', ['pastor', 'admin']],
     ['sgroups', '👥', '소모임', '새신자반·목자학교·위원회·부서·주일학교 만들기, 담당자·식구 정하기', SG_READY || !CLOUD ? ['pastor', 'admin'] : []],   // 실제 서버는 소모임 규칙을 넣은 뒤에 SG_READY = true

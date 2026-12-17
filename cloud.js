@@ -279,6 +279,7 @@
     if (member.role === 'pastor') sub('notes', 'pastorNotes', []); else sub('notes', 'pastorNotes', [['uid', '==', uid]]);
     sub('mission', 'missionNews', []);
     sub('family', 'family', []);   // 교우 동정 (2026-11-26)
+    sub('board', 'board', []);   // 게시판 (2026-12-18)
     sub('groups', 'groups', []);
     // 소그룹 (2026-11-27): 목록은 모두, 교육 영상·답변·글은 내 소그룹 것만 (답변은 서버 규칙이 내 것·담당 소그룹 것만 줌)
     var sgs = (member.sgs || []).filter(Boolean);
@@ -337,6 +338,7 @@
     var seen = {};
     S.posts = posts.filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; }).sort(byTs);
     S.family = (cache.family || []).slice();
+    S.board = (cache.board || []).map(function (x) { return { id: x.id, title: String(x.title || ''), text: String(x.text || ''), pin: x.pin === true, ts: Number(x.ts) || 0, img: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.img || '') ? x.img : '' }; });
     S.sgroups = (cache.sgroups || []).map(function (g) { return { id: g.id, name: g.name || g.id, kind: g.kind || 'etc', desc: g.desc || '', leader: g.leader || '', leaderUid: g.leaderUid || '', names: g.names || [] }; })
       .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     S.lessons = (cache.lessons || []).concat(cache.lessonsLead || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: YG.webUrl(l.url), note: l.note || '', qs: l.qs || [] }; });
@@ -481,6 +483,9 @@
   YG.delMission = function (n) { return A.del('missionNews', n.id); };
   YG.addFamily = function (f) { f = Object.assign({}, f); f.ts = now(); return A.add('family', f); };   // 교우 동정
   YG.delFamily = function (f) { return A.del('family', f.id); };
+  YG.addBoard = function (b) { return A.add('board', { title: b.title, text: b.text || '', img: b.img || '', pin: !!b.pin, ts: now() }); };   // 게시판 (2026-12-18)
+  YG.pinBoard = function (b, on) { return A.update('board', b.id, { pin: !!on }); };
+  YG.delBoard = function (b) { return A.del('board', b.id); };
   YG.notice = function (msg, to) { return A.add('notices', { kind: msg.kind || 'notice', title: msg.title, body: msg.body || '', url: msg.url || '#/', to: to || 'all', ts: now(), by: myName() }); };
   // 소그룹 (2026-11-27)
   YG.addSgroup = function (g) { return A.set('sgroups', g.name, { name: g.name, kind: g.kind || 'etc', desc: g.desc || '', leader: '', leaderUid: '', names: [], ts: now() }); };
