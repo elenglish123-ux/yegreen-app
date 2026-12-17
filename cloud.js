@@ -283,6 +283,15 @@
     }
   }
 
+  // 서버에서 온 값 다듬기 (2026-12-17 보안): 챌린지는 숫자·날짜만, 주소는 앱 안 화면(#/)과 https 만
+  function safeVow(v) {
+    if (!v || typeof v !== 'object') return null;
+    var days = Math.floor(Number(v.days)), mins = Math.floor(Number(v.mins));
+    if (!(days >= 1) || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.start))) return null;
+    return { kind: String(v.kind || 'vow'), name: String(v.name || '').slice(0, 20), days: Math.min(days, 365), mins: mins > 0 ? Math.min(mins, 600) : 0, start: String(v.start) };
+  }
+  YG.appUrl = function (u) { u = String(u || ''); return /^#\/[^\s"<>]*$/.test(u) ? u : '#/'; };
+  YG.webUrl = function (u) { u = String(u || ''); return /^https:\/\/[^\s"<>]+$/i.test(u) ? u : ''; };
   function byTs(a, b) { return (b.ts || 0) - (a.ts || 0); }
   function mapPost(d, col) {
     var rx = d.reactors || [];
@@ -291,7 +300,7 @@
       author: d.author, text: d.text, notice: !!d.notice, diary: d.diary || undefined, hidden: !!d.hidden, ts: d.ts, at: rel(d.ts),
       head: d.head || '', answered: d.answered || 0,   // 기도 공간 말머리 · 응답됐어요 (2026-11-25)
       verse: d.verse || '',                             // 성경읽기 묵상 구절 (2026-11-25)
-      vow: d.vow && d.vow.days ? d.vow : null,          // 작정 기도 {days, mins, start}
+      vow: safeVow(d.vow),          // 작정 기도 {days, mins, start}
       img: d.img || '', qday: d.qday || '', vid: d.vid || '', week: d.week || '', lead: d.lead || '', items: d.items || [], common: d.common || '',              // 큐티 사진 (약 100KB로 줄인 것) · 큐티한 날
       mine: d.uid === uid, count: rx.length, reacted: rx.indexOf(uid) >= 0,
       comments: (d.comments || []).map(function (c) { return { author: c.author, text: c.text, uid: c.uid, ts: c.ts }; }),
@@ -317,7 +326,7 @@
     S.family = (cache.family || []).slice();
     S.sgroups = (cache.sgroups || []).map(function (g) { return { id: g.id, name: g.name || g.id, kind: g.kind || 'etc', desc: g.desc || '', leader: g.leader || '', leaderUid: g.leaderUid || '', names: g.names || [] }; })
       .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    S.lessons = (cache.lessons || []).concat(cache.lessonsLead || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: l.url || '', note: l.note || '', qs: l.qs || [] }; });
+    S.lessons = (cache.lessons || []).concat(cache.lessonsLead || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: YG.webUrl(l.url), note: l.note || '', qs: l.qs || [] }; });
     var leadSg = S.sgroups.filter(function (g) { return g.leaderUid === uid; }).map(function (g) { return g.name; });
     // 담당자는 식구로 체크 안 돼 있어도 그 소모임에 들어가게 (2026-12-09)
     var extra = isStaff() ? [] : leadSg.filter(function (n) { return (member.sgs || []).indexOf(n) < 0; });
@@ -351,7 +360,7 @@
     var notes = (cache.notices || []).filter(function (n) { return (n.ts || 0) >= since; }).sort(byTs);
     S.sent = notes.map(function (n) { return { title: n.title, body: n.body, to: n.to === 'all' ? '전체' : String(n.to).indexOf('leader:') === 0 ? n.to.slice(7) + ' 목자님' : n.to, at: rel(n.ts) + (n.by ? ' · ' + n.by : '') }; });
     S.notifs = notes.filter(function (n) { return !(n.kind && S.alerts && S.alerts[n.kind] === false) && !(String(n.to || '').indexOf('leader:') === 0 && n.to !== 'leader:' + (member && member.group || '')); })
-      .map(function (n) { return { id: n.id, kind: n.kind, title: n.title, body: n.body, url: n.url, at: rel(n.ts), read: !!S.notifRead[n.id] }; });
+      .map(function (n) { return { id: n.id, kind: n.kind, title: n.title, body: n.body, url: YG.appUrl(n.url), at: rel(n.ts), read: !!S.notifRead[n.id] }; });
     if (cache.notices) {
       notes.forEach(function (n) {
         if (seenNotice[n.id]) return; seenNotice[n.id] = 1;
@@ -408,7 +417,8 @@
     if (/network|Failed to fetch/i.test(c)) return '인터넷 연결을 확인해 주세요.';
     if (/weak-password|weak_password/i.test(c)) return '비밀번호는 숫자 4자리로 정해 주세요.';
     if (/email-confirm-on/.test(c)) return '서버 설정이 아직 덜 됐어요. 교회 담당자에게 알려 주세요. (메일 확인 끄기)';
-    return '잠시 문제가 생겼어요. 다시 해 주세요. (' + (c || (e && e.message) || '알 수 없음') + ')';
+    console.warn('[로그인]', c || e);   // 자세한 내용은 화면에 보이지 않음 (2026-12-17)
+    return '잠시 문제가 생겼어요. 다시 해 주세요. 계속 안 되면 교역자께 말씀해 주세요.';
   };
 
   // 휴대폰 알림(웹 푸시) 구독 저장 — 기기마다 한 줄, 번호 = 내uid_주소요약 (2026-12-10)

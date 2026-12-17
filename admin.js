@@ -37,7 +37,7 @@
   }
   // 서버에 쓰고, 끝나면 알림 · 실패하면 이유
   function put(job, ok) {
-    return Promise.resolve(job).then(function () { if (ok) toast(ok); }, function (e) { toast('저장하지 못했어요: ' + (e && e.message || e)); });
+    return Promise.resolve(job).then(function () { if (ok) toast(ok); }, function (e) { console.warn(e); toast(/permission-denied|too-big|bad-/.test(String(e && e.message)) ? '저장하지 못했어요. 권한이나 적은 내용을 확인해 주세요.' : '저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); });
   }
   function load() {
     if (CLOUD) return;
