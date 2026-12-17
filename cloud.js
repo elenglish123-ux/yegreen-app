@@ -245,6 +245,7 @@
   // ================= 화면 상태(S)와 잇기 =================
   var A = null, S = null, render = null, onNotice = null;
   var uid = null, member = null, subs = [], cache = {}, memberSub = null, firstNotices = true, seenNotice = {};
+  var justIn = false;   // 방금 번호·비밀번호로 들어왔는지 (앱을 다시 연 것과 구별)
   var key = '';   // 지금 구독 묶음(역할·목장)이 바뀌었는지 보는 열쇠
   var leadKey = '', leadSubs = [];   // 담당자인데 식구 칸엔 없는 소모임 구독 (2026-12-09)
 
@@ -380,7 +381,7 @@
     (mock ? mockAdapter : sb ? supabaseAdapter : firebaseAdapter)(function (adapter, error) {
       if (!adapter) { S.cloudError = error; render(); return; }
       A = adapter;
-      A.onAuth(function (u) { uid = u; watchMember(); });
+      A.onAuth(function (u) { uid = u; if (YG.onUser) YG.onUser(u, justIn); justIn = false; watchMember(); });   // 계정이 바뀌면 이 기기 개인 글 칸도 바꿈 (2026-12-17)
     });
   };
 
@@ -389,14 +390,14 @@
   function myName() { return member ? member.name : ''; }
 
   YG.join = function (f) {
-    var phone = phoneDigits(f.phone);
+    var phone = phoneDigits(f.phone); justIn = true;
     return A.signUp(emailOf(phone), pwOf(f.pin)).then(function (newUid) {
       uid = newUid;
       return A.set('members', newUid, { name: f.name, group: '', wantGroup: f.group || '', memo: f.memo || '', status: 'pending', role: 'member', ts: now(), agreedAt: now() })
         .then(function () { return A.set('memberPhones', newUid, { phone: phone }); });
     });
   };
-  YG.login = function (phone, pin) { return A.signIn(emailOf(phone), pwOf(pin)); };
+  YG.login = function (phone, pin) { justIn = true; return A.signIn(emailOf(phone), pwOf(pin)); };
   YG.logout = function () { return A.signOut(); };
   YG.changePin = function (oldPin, newPin) { return need() || A.changePassword(pwOf(oldPin), pwOf(newPin)); };
   YG.authMessage = function (e) {

@@ -66,17 +66,67 @@
   var YG = window.YG || { on: false };
   var CLOUD = !!YG.on;
   var S;
-  try { S = JSON.parse(localStorage.getItem(CLOUD ? KEY + '-cloud' : KEY)); } catch (e) {}
-  if (!S) S = CLOUD ? { firstRun: true, big: false, me: null, admin: false, alerts: sample().alerts, notifs: [], posts: [], meeting: { text: '', going: null }, diary: {}, sent: [], notifRead: {} } : sample();
+  // 「나만 보기」 글과 신앙 기록은 계정마다 따로 저장 (2026-12-17): 칸 이름 뒤에 ~내uid 가 붙음. 큰 글씨·첫 안내만 휴대폰 공통
+  var DKEY = 'yegreen-device-v1', ACCT = '', ASKOLD = false;
+  var PRIV = ['yegreen-prayer-v1', 'yegreen-word-v1', 'yegreen-qt-v1', 'yegreen-grace-v1'];   // 기도·묵상·필사·설교 은혜
+  var KEEP = ['alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge', 'qaWrite', 'qaOpen', 'oldNo'];
+  function getJ(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function pkey(base) { return CLOUD ? base + '~' + (ACCT || 'none') : base; }
+  function privGet(base) { return CLOUD && !ACCT ? [] : getJ(pkey(base)) || []; }
+  function privSet(base, list) { if (CLOUD && !ACCT) return false; try { localStorage.setItem(pkey(base), JSON.stringify(list)); return true; } catch (e) { return false; } }
+  function fresh() { return { alerts: sample().alerts, diary: {}, notifRead: {} }; }
+  if (CLOUD) {
+    var dev = getJ(DKEY) || getJ(KEY + '-cloud') || {};
+    S = Object.assign({ firstRun: dev.firstRun !== false, big: !!dev.big, admin: false, notifs: [], posts: [], meeting: { text: '', going: null }, sent: [] }, fresh());
+  } else S = getJ(KEY) || sample();
   if (CLOUD) { S.me = null; S.cloudReady = false; }
   function save() {
     try {
       if (!CLOUD) return localStorage.setItem(KEY, JSON.stringify(S));
-      // 서버 모드: 이 기기에는 개인 것만 저장 (공유 데이터는 서버가 매번 다시 채움)
-      var keep = {}; ['firstRun', 'big', 'alerts', 'diary', 'readDone', 'notifRead', 'vowDone', 'thanksDays', 'routine', 'sermonDone', 'vowMin', 'serveRemind', 'gpRemind', 'clearVerse', 'customRoutines', 'customDone', 'rDone', 'notes', 'mPray', 'readMode', 'satNudge', 'qaWrite', 'qaOpen'].forEach(function (k) { keep[k] = S[k]; });
-      localStorage.setItem(KEY + '-cloud', JSON.stringify(keep));
+      // 서버 모드: 이 기기에는 개인 것만, 계정마다 따로 저장 (공유 데이터는 서버가 매번 다시 채움)
+      localStorage.setItem(DKEY, JSON.stringify({ firstRun: S.firstRun, big: S.big }));
+      if (!ACCT) return;
+      var keep = {}; KEEP.forEach(function (k) { keep[k] = S[k]; });
+      localStorage.setItem(pkey(KEY), JSON.stringify(keep));
     } catch (e) {}
   }
+  // 예전 방식(계정 구분 없음)으로 남은 글: 로그인해 있던 분 것이면 그 계정으로 옮기고, 새로 로그인한 분께는 먼저 물어봄
+  function oldCount() { return PRIV.reduce(function (n, b) { return n + (getJ(b) || []).length; }, 0) + Object.keys((getJ(KEY + '-cloud') || {}).notes || {}).length; }
+  function oldAny() { return oldCount() > 0 || !!localStorage.getItem(KEY + '-cloud'); }
+  function moveOld() {
+    PRIV.forEach(function (b) {
+      var raw = localStorage.getItem(b), old = getJ(b); if (!raw) return;
+      if (!old || !old.length) { localStorage.removeItem(b); return; }
+      var all = privGet(b).concat(old);
+      localStorage.removeItem(b);                                  // 사진 필사가 크면 두 벌을 둘 자리가 없어서 먼저 비움
+      if (!privSet(b, all)) localStorage.setItem(b, raw);          // 안 되면 그대로 되돌려 놓음 (글을 잃지 않게)
+    });
+    var o = getJ(KEY + '-cloud');
+    if (o) {
+      KEEP.forEach(function (k) {
+        if (o[k] == null) return;
+        var m = S[k];
+        S[k] = m && typeof m === 'object' && !Array.isArray(m) && typeof o[k] === 'object' ? Object.assign({}, o[k], k === 'alerts' ? {} : m) : m == null || k === 'alerts' ? o[k] : m;
+      });
+      save();
+      if (localStorage.getItem(pkey(KEY))) localStorage.removeItem(KEY + '-cloud');
+    }
+  }
+  function useAccount(uid, justLoggedIn) {   // cloud.js 가 로그인·로그아웃 때 부름
+    uid = uid || '';
+    if (uid === ACCT) return;
+    ACCT = uid; ASKOLD = false;
+    KEEP.forEach(function (k) { delete S[k]; });
+    Object.assign(S, fresh(), uid ? getJ(pkey(KEY)) || {} : {});
+    if (!uid || !oldAny()) return;
+    if (!justLoggedIn || !oldCount()) { if (!justLoggedIn) moveOld(); }
+    else ASKOLD = !S.oldNo;
+  }
+  function privCounts() {
+    return [['기도', privGet(PRIV[0]).length], ['말씀 묵상', privGet(PRIV[1]).length], ['필사', privGet(PRIV[2]).length], ['설교 은혜', privGet(PRIV[3]).length], ['설교 메모', Object.keys(S.notes || {}).length]].filter(function (x) { return x[1]; });
+  }
+  function dropAccount(uid) { PRIV.concat(KEY).forEach(function (b) { localStorage.removeItem(CLOUD ? b + '~' + uid : b); }); }
+
   // 서버에 쓰기: 실패하면 알려 주기 (성공하면 서버 변화가 화면을 다시 그림)
   function put(promise, okText) {
     return Promise.resolve(promise).then(function () { if (okText) toast(okText); }, function (e) { console.warn(e); toast('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); });
@@ -712,7 +762,7 @@
   }  // ---------- 영상 아래 「이 설교로 받은 은혜」 (나연 2026-11-25) ----------
   // 은혜 글은 cat 'grace' + vid(영상 번호). 교회 나눔 「설교 은혜」에도 함께 보임. 「나만 보기」는 이 휴대폰에(yegreen-grace-v1)
   var GKEY = 'yegreen-grace-v1';
-  function graces() { try { return JSON.parse(localStorage.getItem(GKEY)) || []; } catch (e) { return []; } }
+  function graces() { return privGet(GKEY); }
   function graceSeed() {
     var s = (MEDIA.sunday || [])[0];
     if (CLOUD || S.graceSeed || !s) return;
@@ -841,7 +891,7 @@
     });
   }
   function postGrace(vid, scope, t, btn, after) {
-    if (scope === 'me') { var l = graces(); l.unshift({ id: 'gr' + Date.now(), vid: vid, text: t, at: md(dayKey(new Date())) }); try { localStorage.setItem(GKEY, JSON.stringify(l)); } catch (x) {} toast('나만 보는 은혜로 저장했어요 🔒'); after ? after() : route(); return; }
+    if (scope === 'me') { var l = graces(); l.unshift({ id: 'gr' + Date.now(), vid: vid, text: t, at: md(dayKey(new Date())) }); privSet(GKEY, l); toast('나만 보는 은혜로 저장했어요 🔒'); after ? after() : route(); return; }
     if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
     var msg = scope === 'group' ? '목장 식구들과 은혜를 나눴어요 🏡' : '교회와 은혜를 나눴어요 ⛪';
     if (CLOUD) { if (btn) btn.disabled = true; put(YG.addPost({ cat: 'grace', scope: scope, text: t, vid: vid }), msg); return; }
@@ -865,7 +915,7 @@
     document.querySelectorAll('[data-gdel]').forEach(function (b) {
       b.onclick = function () {
         if (!confirm('이 나눔을 지울까요? 되돌릴 수 없어요.')) return;
-        if (b.dataset.local) { try { localStorage.setItem(GKEY, JSON.stringify(graces().filter(function (x) { return x.id !== b.dataset.gdel; }))); } catch (x) {} route(); return; }
+        if (b.dataset.local) { privSet(GKEY, graces().filter(function (x) { return x.id !== b.dataset.gdel; })); route(); return; }
         var p = S.posts.filter(function (x) { return x.id === b.dataset.gdel; })[0]; if (!p) return;
         if (CLOUD) { put(YG.removePost(p), '지웠어요'); return; }
         S.posts = S.posts.filter(function (x) { return x !== p; }); save(); route();
@@ -1731,8 +1781,8 @@
   function headOf(k) { return HEADS.filter(function (h) { return h[0] === k; })[0] || null; }
   function pscopeOf(k) { return PSCOPES.filter(function (s) { return s[0] === k; })[0] || PSCOPES[0]; }
   var PKEY = 'yegreen-prayer-v1';
-  function prayers() { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) { return []; } }
-  function savePrayers(list) { try { localStorage.setItem(PKEY, JSON.stringify(list)); } catch (e) {} }
+  function prayers() { return privGet(PKEY); }
+  function savePrayers(list) { privSet(PKEY, list); }
   function prayerSeed() {   // 시안: 다른 성도의 예시 기도 (함께 기도하기를 눌러 볼 수 있게)
     if (CLOUD || S.prayerSeed) return;
     S.prayerSeed = 1;
@@ -2203,8 +2253,8 @@
   // 읽은 날 기록(S.readDone)은 홈 카드와 같이 씀. 묵상 「나만 보기」는 이 휴대폰에만, 목장·교회는 cat 'word' 글로 올림
   var WKEY = 'yegreen-word-v1';
   var WSCOPES = [['me', '🔒 나만 보기', '이 휴대폰에만 저장돼요. 목사님도 운영자도 볼 수 없어요.'], ['group', '🏡 우리 목장', '우리 목장 식구만 봐요.'], ['all', '⛪ 교회 전체', '등록 교인 모두가 볼 수 있어요.']];
-  function words() { try { return JSON.parse(localStorage.getItem(WKEY)) || []; } catch (e) { return []; } }
-  function saveWords(l) { try { localStorage.setItem(WKEY, JSON.stringify(l)); } catch (e) {} }
+  function words() { return privGet(WKEY); }
+  function saveWords(l) { privSet(WKEY, l); }
   function wscopeOf(k) { return WSCOPES.filter(function (s) { return s[0] === k; })[0] || WSCOPES[0]; }
   function readWeek() {   // 이번 주 진도표: 이번 주 주보 → 없으면 가장 최근 주보
     var today = new Date(dayKey(new Date()) + 'T00:00:00'), cur = null, last = null;
@@ -2242,8 +2292,8 @@
   var QKEY = 'yegreen-qt-v1';
   var QSCOPES = [['me', '🔒 나만 보기', '이 휴대폰에만 저장돼요. 아무도 볼 수 없어요.'], ['qt', '📖 큐티 모임', '큐티 모임 식구만 봐요. (목장과 따로예요)'], ['all', '⛪ 교회 전체', '등록 교인 모두가 볼 수 있어요.']];
   function qscopeOf(k) { return QSCOPES.filter(function (s) { return s[0] === k; })[0] || QSCOPES[0]; }
-  function qts() { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (e) { return []; } }
-  function saveQts(l) { try { localStorage.setItem(QKEY, JSON.stringify(l)); return true; } catch (e) { return false; } }
+  function qts() { return privGet(QKEY); }
+  function saveQts(l) { return privSet(QKEY, l); }
   function shrinkPhoto(file, cb) {
     var rd = new FileReader();
     rd.onload = function () {
@@ -2517,7 +2567,7 @@
         '<button data-big><span class="ico">🔠</span>큰 글씨로 보기<span class="tg right' + (S.big ? ' on' : '') + '"></span></button>' +
         (CLOUD ? '' : '<button data-admin><span class="ico" style="background:var(--yellow)">🛠</span>운영자 메뉴 보기 (시안)<span class="tg right' + (S.admin ? ' on' : '') + '"></span></button>') +
         (S.admin ? '<a href="#/admin"><span class="ico" style="background:var(--yellow)">🛠</span>관리자 화면' + (adminTodo() ? ' <span class="badge-inline">' + adminTodo() + '</span>' : '') + '</a>' : '') + '</div>' +
-      (CLOUD ? '<div class="card flat"><b>🔒 내 정보는 이렇게 보호돼요</b><p class="sub" style="margin-top:4px">「목사님께만」 글은 담임목사님만, 목장 글은 우리 목장만 봐요. 「나만 보기」 기도와 감사 기도, 성경읽기 기록은 이 휴대폰에만 있어요.</p></div>' +
+      (CLOUD ? '<div class="card flat"><b>🔒 내 정보는 이렇게 보호돼요</b><p class="sub" style="margin-top:4px">「목사님께만」 글은 담임목사님만, 목장 글은 우리 목장만 봐요. 「나만 보기」 글과 성경읽기 기록은 이 휴대폰에만 있고, 내 번호로 로그인했을 때만 보여요.</p></div>' +
           '<p class="sub" style="text-align:center">예그린교회 앱 · 1.0' + (YG.mock ? ' (연습 서버)' : '') + '</p>'
         : '<div class="note"><b>시안 안내</b> 지금은 이 휴대폰에만 저장되고 다른 성도에게 보이지 않아요. 예시 글·이름은 실제 성도가 아니에요.</div>' +
           '<button class="btn ghost" data-reset>시안 처음 상태로 되돌리기</button>' +
@@ -2533,8 +2583,8 @@
   }
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-logout]')) {
-      if (CLOUD) { if (S.me && S.me.approved && !confirm('로그아웃할까요?')) return; YG.logout(); location.hash = '#/'; return; }
-      S.me = null; S.admin = false; save(); location.hash = '#/'; route();
+      if (S.me && S.me.approved) logoutSheet(); else doLogout(false);
+      return;
     }
     var t = e.target.closest('[data-toggle-alert]');
     if (t) { S.alerts[t.dataset.toggleAlert] = true; save(); toast('새 소식 알림을 켰어요.'); route(); }
@@ -2551,6 +2601,55 @@
       save(); mp.classList.toggle('on', !!S.mPray[k]); mp.textContent = S.mPray[k] ? '🙏 기도했어요' : '🙏 기도할게요';
     }
   });
+  // ---------- 로그아웃: 「나만 보기」 글을 남길지 지울지 고르기 (2026-12-17) ----------
+  function openSheet(html, on) {
+    var dim = document.createElement('div'); dim.className = 'dim';
+    var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
+    function close() { dim.remove(); sh.remove(); }
+    function fill(h) { sh.innerHTML = '<div class="grab"></div>' + h; }
+    fill(html); dim.onclick = close;
+    sh.onclick = function (e) { var b = e.target.closest('[data-do]'); if (b) on(b.dataset.do, close, fill, b); };
+    document.body.append(dim, sh);
+  }
+  function doLogout(wipe) {
+    var who = ACCT, had = privCounts().length;
+    var bye = function () { toast(wipe ? '글을 지우고 로그아웃했어요.' : had ? '로그아웃했어요. 「나만 보기」 글은 이 휴대폰에 그대로 있어요 🔒' : '로그아웃했어요.'); };
+    if (!CLOUD) { if (wipe) { dropAccount(''); S = sample(); S.firstRun = false; } S.me = null; S.admin = false; save(); location.hash = '#/'; route(); bye(); return Promise.resolve(true); }
+    return YG.logout().then(function (r) {
+      if (r && r.error) throw r.error;
+      if (wipe && who) dropAccount(who);                           // 로그아웃이 된 뒤에만 지움
+      location.hash = '#/'; bye(); return true;
+    }).catch(function (e) { console.warn(e); toast('로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요.'); return false; });
+  }
+  function logoutSheet() {
+    var c = privCounts(), n = c.reduce(function (a, x) { return a + x[1]; }, 0);
+    var first = '<div class="h1">로그아웃할까요?</div>' + (n ?
+      '<div class="card green lo-sum"><b>🔒 이 휴대폰에 「나만 보기」 글이 ' + n + '개 있어요</b><div class="sub">' + c.map(function (x) { return x[0] + ' ' + x[1]; }).join(' · ') + '</div></div>' +
+      '<button class="lo-opt on" data-do="keep"><b>글은 남겨 두고 로그아웃</b><span>내 번호로 다시 로그인하면 그대로 보여요. 다른 분이 로그인하면 보이지 않아요.</span></button>' +
+      '<button class="lo-opt" data-do="ask"><b>글도 지우고 로그아웃</b><span>다른 분의 휴대폰을 빌려 썼거나, 이 휴대폰을 더 쓰지 않을 때 골라 주세요.</span></button>' +
+      '<button class="btn ghost" data-do="no">취소</button>' :
+      '<p class="sub">다시 쓰려면 휴대폰 번호와 비밀번호로 로그인하면 돼요.</p><div class="row"><button class="btn ghost" data-do="no">취소</button><button class="btn" data-do="keep">로그아웃</button></div>');
+    openSheet(first, function (act, close, fill, b) {
+      if (act === 'no') return close();
+      if (act === 'back') return fill(first);
+      if (act === 'ask') return fill('<div class="h1">정말 지울까요?</div><p class="lo-warn">「나만 보기」 글 <b>' + n + '개</b>와 성경읽기·신앙 기록 체크가 이 휴대폰에서 사라져요. <b>지운 글은 되살릴 수 없어요.</b></p>' +
+        '<p class="sub">목장이나 교회에 나눈 글, 목사님께 보낸 기도는 지워지지 않아요.</p>' +
+        '<div class="row"><button class="btn ghost" data-do="back">돌아가기</button><button class="btn lo-del" data-do="wipe">지우고 로그아웃</button></div>');
+      b.disabled = true;
+      doLogout(act === 'wipe').then(function (ok) { if (ok) close(); else b.disabled = false; });
+    });
+  }
+  // 예전에 계정 구분 없이 저장된 글이 있는 휴대폰에 새로 로그인했을 때 한 번만
+  function askOldSheet() {
+    if (!ASKOLD || document.querySelector('.sheet')) return;
+    ASKOLD = false;
+    openSheet('<div class="h1">이 휴대폰에 「나만 보기」 글이 있어요</div><p class="sub" style="font-size:1rem">전에 이 휴대폰에서 쓴 글 ' + oldCount() + '개예요. ' + esc(S.me.name) + '님이 쓰신 글인가요?</p>' +
+      '<div class="row"><button class="btn ghost" data-do="no">아니에요</button><button class="btn" data-do="yes">네, 내 글이에요</button></div><p class="sub" style="text-align:center">「아니에요」를 눌러도 글은 지워지지 않고, 내용도 보이지 않아요.</p>',
+      function (act, close) {
+        if (act === 'yes') { moveOld(); toast('내 글로 옮겼어요 🔒'); } else { S.oldNo = 1; save(); }
+        close(); route();
+      });
+  }
   function mPrayBtn(c) {
     var on = !!(S.mPray || {})[dayKey(new Date()) + '|' + c];
     return '<button type="button" class="rx' + (on ? ' on' : '') + '" data-mpray="' + esc(c) + '">' + (on ? '🙏 기도했어요' : '🙏 기도할게요') + '</button>';
@@ -2680,7 +2779,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1210m <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1217d <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -3156,6 +3255,7 @@
     TAB_TOP = false;
     lastPath = path;
     if (member && S.firstRun) firstRun();
+    else if (member && ASKOLD) askOldSheet();
   }
   window.addEventListener('hashchange', route);
   // 아래 탭(홈·말씀·소식·나눔·더보기)을 누르면 언제나 화면 맨 위부터 (나연 2026-12-05)
@@ -3166,6 +3266,32 @@
     var h = a.getAttribute('href');
     if (h === location.hash || (h === '#/' && !location.hash)) { e.preventDefault(); TAB_TOP = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
+
+  // ---------- 새 버전 띠 (나연 2026-12-17): 앱을 켜 둔 채로도 새 버전이 나오면 알려 주고, 누르면 바꿈 ----------
+  var MYVER = (document.querySelector('script[src*="app.js?v="]') || { src: '' }).src.split('v=')[1] || '', verAt = 0;
+  function checkVersion() {
+    if (!MYVER || document.hidden || $('.upd') || Date.now() - verAt < 5 * 60000) return;
+    verAt = Date.now();
+    fetch('index.html', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+      var m = h.match(/app\.js\?v=([\w.-]+)/);
+      if (m && m[1] !== MYVER) showUpdate();
+    }).catch(function () {});   // 인터넷이 없으면 다음에 다시
+  }
+  function showUpdate() {
+    if ($('.upd')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'upd';
+    b.innerHTML = '<span>✨ 새 버전이 나왔어요</span><b>눌러서 바꾸기</b>';
+    b.onclick = function () {
+      var writing = [].some.call(document.querySelectorAll('#view textarea'), function (x) { return x.id !== 'sNote' && x.value.trim() && x.value !== x.defaultValue; });
+      if (writing) { toast('쓰던 글을 먼저 올린 뒤 눌러 주세요. 바꾸면 쓰던 글이 사라져요.'); return; }
+      b.disabled = true; b.innerHTML = '<span>바꾸는 중이에요…</span>';
+      var go = function () { location.reload(); };
+      fetch(location.pathname, { cache: 'reload' }).then(go, go);   // 휴대폰에 남은 옛 첫 화면을 새것으로 바꾼 뒤 다시 열기
+    };
+    document.body.append(b);
+  }
+  setTimeout(checkVersion, 8000); setInterval(checkVersion, 10 * 60000);
+  document.addEventListener('visibilitychange', checkVersion);
 
   applyBig();
   if (CLOUD) {
@@ -3178,6 +3304,7 @@
     };
     YG.onApproved = function (m) { location.hash = '#/'; setTimeout(function () { showPush({ title: '예그린교회 앱이 열렸어요', body: m.name + '님, 승인되었어요. 환영합니다!', url: '#/' }); }, 300); };
     YG.onError = function (where) { if (where === 'member') toast('서버와 연결이 끊겼어요. 잠시 뒤 다시 열어 주세요.'); };
+    YG.onUser = useAccount;
     YG.start(S, redraw, function (n) { showPush({ title: n.title, body: n.body, url: n.url }); });
   }
   route();
