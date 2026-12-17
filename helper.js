@@ -1,8 +1,8 @@
 // 예그린 도우미 (AI 고객센터 시안, 2026-11-18) — 엘영어 관리사이트 「너만의 패파」처럼 앱 사용법·교회 정보를 묻는 창.
 // 시안: 정해 둔 답에서 찾아 줌. 실제로는 교회 서버를 거쳐 AI(Claude)가 교회 자료를 보고 답하게 바꿈.
-// 쓰는 쪽: <script>window.YG_HELP = 'member' 또는 'admin'</script> 다음에 이 파일을 불러옴.
+// 쓰는 쪽: <script src="helper.js" data-mode="member"> 또는 data-mode="admin" (2026-12-17)
 (function () {
-  var MODE = window.YG_HELP || 'member';
+  var MODE = window.YG_HELP || (document.currentScript && document.currentScript.dataset.mode) || 'member';
   var CONTACT = '교역자 · 교회 032-561-0623';
   // [찾을 말들, 답, 바로가기 주소, 바로가기 이름]
   var MEMBER = [

@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src https://elenglish123-ux.github.io/yegreen-app/; worker-src https://elenglish123-ux.github.io/yegreen-app/; object-src 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://flagcdn.com; media-src 'self' blob: data:; connect-src 'self' https://twxdxnqljomujuddjzfr.supabase.co wss://twxdxnqljomujuddjzfr.supabase.co; frame-src https://www.youtube.com https://maps.google.com https://www.google.com">
+<meta name="yg-site" content="https://elenglish123-ux.github.io/yegreen-site/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>예그린교회</title>
 <meta name="theme-color" content="#f5f3ee">
@@ -13,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&display=swap">
-<link rel="stylesheet" href="app.css?v=1217g">
+<link rel="stylesheet" href="app.css?v=1217h">
 <style>/* 앱 여는 화면: 가운데 로고만 (나연 2026-12-06) */
 #splash{position:fixed;inset:0;z-index:9999;background:#f5f3ee;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease,visibility .5s}
 #splash.out{opacity:0;visibility:hidden}
@@ -23,7 +25,7 @@
 @keyframes splD{to{stroke-dashoffset:0}}@keyframes splB{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 @media (prefers-reduced-motion:reduce){#splash path{animation:none;stroke-dashoffset:0}#splash svg{animation:none}}
 </style>
-<script>window.__t0=Date.now();window.hideSplash=function(){var e=document.getElementById('splash');if(!e||e.dataset.gone)return;e.dataset.gone=1;setTimeout(function(){e.classList.add('out');setTimeout(function(){e.remove();},550);},Math.max(0,1700-(Date.now()-window.__t0)));};setTimeout(function(){window.hideSplash();},8000);</script>
+<script src="boot.js?v=1217h"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 130"><g fill="none" stroke-linecap="round">
@@ -39,12 +41,11 @@
   <nav id="tabs"></nav>
 </div>
 <!-- 설교 목록·주보는 홈페이지와 같은 데이터를 씀 -->
-<script>/* 설교 목록·주보는 매주 바뀌므로 휴대폰에 옛것이 남지 않게 10분마다 새로 받음 */ (function () { var t = Math.floor(Date.now() / 6e5); document.write('<script src="https://elenglish123-ux.github.io/yegreen-site/media.js?t=' + t + '"><\/script><script src="https://elenglish123-ux.github.io/yegreen-site/bulletin/bulletins.js?t=' + t + '"><\/script>'); })();</script>
+<script src="data.js?v=1217h"></script>
 <script src="server-config.js?v=1126real"></script>
 <script src="firebase-config.js?v=1122c"></script>
-<script src="cloud.js?v=1217g"></script>
-<script src="app.js?v=1217g"></script>
-<script>window.YG_HELP = 'member';</script>
-<script src="helper.js?v=1217g"></script>
+<script src="cloud.js?v=1217h"></script>
+<script src="app.js?v=1217h"></script>
+<script src="helper.js?v=1217h" data-mode="member"></script>
 </body>
 </html>

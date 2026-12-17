@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src https://elenglish123-ux.github.io/yegreen-app/; worker-src https://elenglish123-ux.github.io/yegreen-app/; object-src 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://flagcdn.com; media-src 'self' blob: data:; connect-src 'self' https://twxdxnqljomujuddjzfr.supabase.co wss://twxdxnqljomujuddjzfr.supabase.co; frame-src https://www.youtube.com https://maps.google.com https://www.google.com">
+<meta name="yg-site" content="https://elenglish123-ux.github.io/yegreen-site/">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>예그린교회 관리자</title>
@@ -183,13 +185,11 @@ label.f { display: grid; gap: 5px; font-size: 13px; font-weight: 700; color: var
     <div id="view"></div>
   </main>
 </div>
-<script src="https://elenglish123-ux.github.io/yegreen-site/media.js"></script>
-<script src="https://elenglish123-ux.github.io/yegreen-site/bulletin/bulletins.js"></script>
+<script src="data.js?v=1217h"></script>
 <script src="server-config.js?v=1126real"></script>
 <script src="firebase-config.js?v=1125"></script>
-<script src="cloud.js?v=1217g"></script>
-<script src="admin.js?v=1217g"></script>
-<script>window.YG_HELP = 'admin';</script>
-<script src="helper.js?v=1217g"></script>
+<script src="cloud.js?v=1217h"></script>
+<script src="admin.js?v=1217h"></script>
+<script src="helper.js?v=1217h" data-mode="admin"></script>
 </body>
 </html>

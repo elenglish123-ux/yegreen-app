@@ -1073,7 +1073,7 @@
   var gateMode = 'login';
   function cloudGate() {
     renderTop({ brand: true });
-    if (S.cloudError) return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">📡</div><div class="h2">' + esc(S.cloudError) + '</div></div><button class="btn" onclick="location.reload()">다시 열기</button>';
+    if (S.cloudError) return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:2rem">📡</div><div class="h2">' + esc(S.cloudError) + '</div></div><button class="btn" data-reload>다시 열기</button>';
     if (!S.cloudReady) return '<div class="card" style="text-align:center;padding:40px 18px"><img src="logo-mark.svg" alt="" style="height:46px;margin:0 auto 10px"><p class="sub">불러오는 중…</p></div>';
     var me = S.me;
     if (me && (me.status === 'pending' || me.missing)) {
@@ -2697,9 +2697,10 @@
     if (!CLOUD) { if (wipe) { dropAccount(''); S = sample(); S.firstRun = false; } S.me = null; S.admin = false; save(); location.hash = '#/'; route(); bye(); return Promise.resolve(true); }
     return YG.logout().then(function (r) {
       if (r && r.error) throw r.error;
+      pushDone = false; pushInfo = '';                             // 다음에 로그인한 분으로 알림을 새로 등록
       if (wipe && who) dropAccount(who);                           // 로그아웃이 된 뒤에만 지움
       location.hash = '#/'; bye(); return true;
-    }).catch(function (e) { console.warn(e); toast('로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요.'); return false; });
+    }).catch(function (e) { pushDone = false; console.warn(e); toast('로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요.'); return false; });
   }
   function logoutSheet() {
     var c = privCounts(), n = c.reduce(function (a, x) { return a + x[1]; }, 0);
@@ -2774,7 +2775,7 @@
     function rowsOf(text, pre) { return String(text || '').split('\n').map(function (l) { return l.split('|').map(function (x) { return x.trim(); }); }).filter(function (c) { return c[0]; })
       .map(function (c) { var name = c[0].replace(/\(([^)]*)\)/, ''), when = (c[0].match(/\(([^)]*)\)/) || [])[1];
         var wk = ((b && b.weekday) || []).filter(function (w) { return w.n && name.indexOf(w.n) === 0; })[0];
-        var sub = [when, c[2]].filter(Boolean).join(' · ') + (wk && wk.c ? '<br>' + esc(wk.c.split('\n')[0]) : '');
+        var sub = [when, c[2]].filter(Boolean).map(esc).join(' · ') + (wk && wk.c ? '<br>' + esc(wk.c.split('\n')[0]) : '');
         return [(pre || '') + esc(name) + (pre && !/예배/.test(name) ? ' 예배' : ''), hm(c[1] || ''), sub]; }); }
     if (F.times1 || F.times3) {
       var meet = (W.aftTitle ? [[esc(W.aftTitle), esc(W.aftTime || '')]] : []).concat(lines(b.meetings).map(function (l) {
@@ -2859,7 +2860,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1217g <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1217h <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -3350,6 +3351,8 @@
     var h = a.getAttribute('href');
     if (h === location.hash || (h === '#/' && !location.hash)) { e.preventDefault(); TAB_TOP = false; window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
+
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-reload]')) location.reload(); });
 
   // ---------- 새 버전 띠 (나연 2026-12-17): 앱을 켜 둔 채로도 새 버전이 나오면 알려 주고, 누르면 바꿈 ----------
   var MYVER = (document.querySelector('script[src*="app.js?v="]') || { src: '' }).src.split('v=')[1] || '', verAt = 0;

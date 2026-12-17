@@ -85,7 +85,9 @@
   // 실시간: docs 표 바뀜을 묶음(col)별로 듣고, 바뀌면 그 묶음을 보는 화면 자료를 다시 읽는다(성도 100명 규모라 충분).
   function supabaseAdapter(done) {
     var s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    // 공식 배포본을 앱 안에 보관하고, 지문(integrity)이 다르면 브라우저가 실행하지 않음 (2026-12-17)
+    s.src = 'lib/supabase-2.119.2.js';
+    s.integrity = 'sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ';
     s.onload = init;
     s.onerror = function () { done(null, '서버 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); };
     document.head.append(s);
@@ -165,6 +167,16 @@
         inc: function (n) { return { __op: 'inc', v: n }; },
         delField: function () { return { __op: 'del' }; },
         authError: function (e) { return e && (e.code || e.message); },
+        // 우리 목장 식구: 이름·역할·목장만 (가입 메모·신청 시각은 서버가 주지 않음, 2026-12-17). 서버에 함수가 아직 없으면 예전 방식으로
+        people: function (g, cb, err) {
+          return listen('members', { run: function () {
+            cl.rpc('yg_group_people').then(function (r) {
+              if (!r.error) return cb(rows(r.data));
+              if (!/PGRST202|42883/.test(r.error.code || '')) return err && err(r.error);
+              return query('members', [['group', '==', g], ['status', '==', 'approved']]).then(function (q) { if (q.error) return err && err(q.error); cb(rows(q.data)); });
+            });
+          } });
+        },
       });
     }
   }
@@ -279,7 +291,8 @@
     else {
       // 「목자님만」 알림은 to = 'leader:목장이름' (2026-11-25)
       sub('notices', 'notices', [['to', 'in', (g ? ['all', g].concat(member.role === 'leader' ? ['leader:' + g] : []) : ['all']).concat(sgs.map(function (x) { return 'sg:' + x; }))]]);
-      if (g) sub('groupMembers', 'members', [['group', '==', g], ['status', '==', 'approved']]);
+      if (g && A.people) subs.push(A.people(g, function (list) { cache.groupMembers = list; rebuild(); }, fail('groupMembers')));
+      else if (g) sub('groupMembers', 'members', [['group', '==', g], ['status', '==', 'approved']]);
     }
   }
 
@@ -319,7 +332,7 @@
       S.adminRole = S.admin ? member.role : 'member';
     }
     if (!key) { S.cloudReady = true; render(); return; }
-    var posts = [].concat(cache.posts || [], cache.postsAll || [], cache.postsGroup || [], cache.postsSg || [], cache.postsLead || []).map(function (d) { return mapPost(d, 'posts'); })
+    var posts = [].concat(cache.posts || [], cache.postsAll || [], cache.postsGroup || [], cache.postsQt || [], cache.postsSg || [], cache.postsLead || []).map(function (d) { return mapPost(d, 'posts'); })
       .concat((cache.notes || []).map(function (d) { return mapPost(d, 'pastorNotes'); }));
     var seen = {};
     S.posts = posts.filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; }).sort(byTs);
@@ -407,7 +420,17 @@
     });
   };
   YG.login = function (phone, pin) { justIn = true; return A.signIn(emailOf(phone), pwOf(pin)); };
-  YG.logout = function () { return A.signOut(); };
+  // 로그아웃하면 이 휴대폰의 알림 등록도 지움 — 다음에 쓰는 분에게 앞사람 알림이 가지 않게 (2026-12-17). 오래 걸리면 기다리지 않고 로그아웃
+  function dropPush() {
+    if (!uid || !navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return Promise.resolve();
+    var work = navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.pushManager ? reg.pushManager.getSubscription() : null; }).then(function (s) {
+      if (!s) return;
+      return A.del('push', pushId(s.endpoint)).catch(function () {}).then(function () { return s.unsubscribe(); });
+    }).catch(function (e) { console.warn('[알림]', e); }).then(function () { try { localStorage.removeItem('yg-push'); } catch (e) {} });
+    return Promise.race([work, new Promise(function (r) { setTimeout(r, 4000); })]);
+  }
+  function pushId(ep) { ep = String(ep || ''); var h = 0; for (var i = 0; i < ep.length; i++) h = (h * 31 + ep.charCodeAt(i)) >>> 0; return uid + '_' + h.toString(36); }
+  YG.logout = function () { return dropPush().then(function () { return A.signOut(); }); };
   YG.changePin = function (oldPin, newPin) { return need() || A.changePassword(pwOf(oldPin), pwOf(newPin)); };
   YG.authMessage = function (e) {
     var c = A && A.authError(e) || '';
@@ -424,8 +447,8 @@
   // 휴대폰 알림(웹 푸시) 구독 저장 — 기기마다 한 줄, 번호 = 내uid_주소요약 (2026-12-10)
   YG.savePush = function (sub) {
     if (!A || !uid || !member || member.status !== 'approved') return Promise.resolve();
-    var ep = String(sub.endpoint || ''), h = 0; for (var i = 0; i < ep.length; i++) h = (h * 31 + ep.charCodeAt(i)) >>> 0;
-    return A.set('push', uid + '_' + h.toString(36), { uid: uid, sub: { endpoint: ep, keys: sub.keys || {} }, ua: navigator.userAgent.slice(0, 120), ts: now() });
+    var ep = String(sub.endpoint || '');
+    return A.set('push', pushId(ep), { uid: uid, sub: { endpoint: ep, keys: sub.keys || {} }, ua: navigator.userAgent.slice(0, 120), ts: now() });
   };
   YG.myUid = function () { return uid; };
   YG.addPost = function (p) {
