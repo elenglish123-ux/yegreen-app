@@ -847,7 +847,14 @@
     var M = b.mokjang;
     return { qs: String(M.questions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean), paras: String(M.summary || '').split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean) };
   }
-  function qaPosts(b, group) { return S.posts.filter(function (p) { return p.cat === 'qa' && p.vid === 'w' + b.date && !p.hidden && (CLOUD ? canSee(p) : p.group === group); }); }
+  // 목장방: 우리 목장 식구가 쓴 답만. 식구가 「교회 전체」로 나눈 답도 함께 보임 (나연 2026-12-18)
+  function qaPosts(b, group) {
+    var mates = {}; (S.people || []).forEach(function (m) { if (m.id && m.group === group) mates[m.id] = 1; });
+    return S.posts.filter(function (p) {
+      if (p.cat !== 'qa' || p.vid !== 'w' + b.date || p.hidden) return false;
+      return p.scope === 'all' ? !!p.mine || !!mates[p.uid] : p.group === group && (!CLOUD || canSee(p));
+    });
+  }
   function qaSeed(b, group, names) {
     if (CLOUD || !names || names.length < 4) return;
     var k = b.date + group; S.qaSeed = S.qaSeed || {}; if (S.qaSeed[k]) return; S.qaSeed[k] = 1;
@@ -864,14 +871,14 @@
       (!x.mine ? '<button class="qa-amen' + (x.reacted ? ' on' : '') + '" data-gamen="' + x.id + '">🙌 아멘 ' + (x.count || 0) + '</button>' : (x.count ? '<span>🙌 ' + x.count + '명이 아멘했어요</span>' : '')) +
       (x.mine ? '<button class="qa-del" data-gdel="' + x.id + '">지우기</button>' : '') + '</div></div>';
   }
-  function qaBlocks(P, list, wk, withScope) {
+  function qaBlocks(P, list, wk) {
     return '<ol class="qa-qs qa-qs2">' + P.qs.map(function (q, i) {
       var n = i + 1, ans = list.filter(function (p) { return p.head === 'Q' + n; });
       return '<li class="qa-q" id="qaq' + n + '"><div class="qa-qt">' + esc(q) + '</div>' +
-        (ans.length ? '<div class="qa-alist">' + ans.map(function (x) { return qaAnsItem(x, withScope); }).join('') + '</div>' : '') +
+        (ans.length ? '<div class="qa-alist">' + ans.map(function (x) { return qaAnsItem(x, true); }).join('') + '</div>' : '') +
         '<details class="qa-write"' + (S.qaWriting === wk + n ? ' open' : '') + '><summary>✏️ ' + (ans.length ? '나도 답하기 · ' + ans.length + '명 나눔' : '이 질문에 답하기') + '</summary>' +
         '<form class="qa-qform" data-vid="' + wk + '" data-q="' + n + '"><textarea name="t" rows="2" maxlength="1000" required placeholder="' + n + '번 질문에 대한 내 생각을 나눠 주세요."></textarea>' +
-        '<div class="hw-row">' + (withScope ? '<div class="chips qa-sc" style="margin:0">' + [['group', '🏡 우리 목장'], ['all', '⛪ 교회 전체']].map(function (x, k) { return '<button type="button" class="chip' + (k === 0 ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '<span class="sub" style="font-size:.76rem">🏡 우리 목장 식구만 봐요</span>') +
+        '<div class="hw-row">' + '<div class="chips qa-sc" style="margin:0">' + [['group', '🏡 우리 목장'], ['all', '⛪ 교회 전체']].map(function (x, k) { return '<button type="button" class="chip' + (k === 0 ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         '<button class="btn small">나누기</button></div></form></details></li>';
     }).join('') + '</ol>';
   }
@@ -888,7 +895,7 @@
     var open = S.qaOpen === wk || /[?&]qa=1/.test(location.hash);
     return '<details class="card qa-box qa-mok" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="qa-sum"><span class="qa-sum-t"><b>📝 이번 주 나눔 질문</b><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' 설교 · ' + esc(b.title || '') + '</small></span>' +
       '<span class="qa-badge">' + done.length + '명 나눔 ›</span></summary>' +
-      notice + writers + sum + '<div class="qa-h">나눔 질문</div>' + qaBlocks(P, list, wk, false) + '</details>';
+      notice + writers + sum + '<div class="qa-h">나눔 질문</div>' + qaBlocks(P, list, wk) + '</details>';
   }
   // 말씀 화면: 은혜 칸 아래 「설교 요약 및 나눔 질문」, 이번 주 주보가 없으면 2주 안 이전 주보
   function qaBox(cur) {
@@ -901,7 +908,7 @@
     var open = S.qaOpen === wk || /[?&]q=1/.test(location.hash);
     return '<details class="card grace-box qa-box" id="mokQa" data-wk="' + wk + '"' + (open ? ' open' : '') + '><summary class="gb-sum"><b>📝 설교 요약 및 나눔 질문</b><span>' + Object.keys(who).length + '명 · 나누기 ›</span></summary>' +
       (b.date !== cur.date ? '<p class="qa-prev">📌 이번 주 주보가 올라오기 전이라 ' + md(b.date) + ' 주보의 나눔이에요</p>' : '') + sum +
-      '<div class="qa-h">나눔 질문</div>' + qaBlocks(P, list, wk, true) + '</details>';
+      '<div class="qa-h">나눔 질문</div>' + qaBlocks(P, list, wk) + '</details>';
   }
   function bindQa() {
     var mqd = $('#mokQa'); if (!mqd) return;
@@ -2916,7 +2923,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
