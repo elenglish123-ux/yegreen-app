@@ -2961,7 +2961,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3008,7 +3008,7 @@
     ['reports', '🚩', '나눔 관리', '신고된 글 확인 · 숨기기 · 지우기', ['pastor', 'admin']],
     ['gpray', '🙏', '목장 기도제목', '목장별로 올라온 중보기도 제목 · 안 올린 목장 알림', ['pastor', 'admin']],
     ['reading', '📖', '성경읽기 현황', '이번 주 함께 읽은 사람 수', ['pastor', 'admin', 'leader']],
-    ['people', '👥', '교인 · 권한', '교인 목록, 성도·목자·관리자 권한', ['pastor']],
+    ['people', '👥', '교인 · 권한', '교인 목록, 비밀번호 다시 정하기, 권한(목사님)', ['pastor', 'admin']],   // 간사님도 (나연 2026-12-19)
   ];
   function adminSeed() {
     if (CLOUD) {
@@ -3059,11 +3059,11 @@
     return '<div class="sec-title"><b>가입 신청 ' + S.pending.length + '</b></div>' +
       (S.pending.length > 1 ? '<button class="btn" data-okall style="margin-bottom:12px">✅ ' + S.pending.length + '명 모두 승인</button><p class="sub" style="margin:-4px 0 12px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') +
       (S.pending.map(function (a) {
-        return '<div class="card"><div class="who">' + av(a.name) + '<div><b>' + esc(a.name) + '</b><div class="sub">' + esc(a.at) + ' 신청 · ' + esc(a.memo) + '</div></div></div>' +
+        return '<div class="card"><div class="who">' + av(a.name) + '<div><b>' + esc(a.name) + '</b><div class="sub">' + esc(a.at) + ' 신청' + (a.phone ? ' · 📞 ' + esc(a.phone) : '') + (a.memo ? ' · ' + esc(a.memo) : '') + '</div></div></div>' +
           '<label class="field" style="margin:10px 0"><span>목장 배정</span><select data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></label>' +
           '<div class="row"><button class="btn small ghost" data-deny="' + a.id + '">교인 아님</button><button class="btn small" data-ok="' + a.id + '">승인</button></div></div>';
       }).join('') || '<p class="empty">기다리는 가입 신청이 없어요.</p>') +
-      '<p class="sub">승인하면 신청한 분에게 "앱이 열렸어요" 알림이 가요. 교인이 아니면 정중한 안내 알림이 가요.</p>';
+      '<p class="sub">승인하면 신청한 분에게 "앱이 열렸어요" 알림이 가요. 교인이 아니면 정중한 안내 알림이 가요.</p>' + (S.pending.length ? '<div class="note">📞 번호가 이상해 보이면 그분께 여쭤보세요. 틀렸으면 「교인 아님」을 누르고, 맞는 번호로 다시 가입해 달라고 해 주세요.</div>' : '');
   }
 
   function adminJubo() {
@@ -3202,13 +3202,13 @@
     var roleName = { pastor: '담임목사', admin: '관리자', leader: '목자', member: '성도' };
     return '<input id="pq" placeholder="이름으로 찾기">' +
       '<div class="card list" style="padding:2px 16px">' + S.people.map(function (x, i) {
-        return '<div class="it" data-pname="' + esc(x.name) + '" style="flex-wrap:wrap;row-gap:8px">' + av(x.name, 34) + '<span style="flex:1 1 55%"><b style="display:block">' + esc(x.name) + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + esc(x.group || '목장 없음') + '</span></span>' +
-          '<select data-prole="' + i + '" style="width:auto"' + (x.role === 'pastor' ? ' disabled' : '') + '>' + Object.keys(roleName).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + roleName[k] + '</option>'; }).join('') + '</select>' +
+        return '<div class="it" data-pname="' + esc(x.name) + '" style="flex-wrap:wrap;row-gap:8px">' + av(x.name, 34) + '<span style="flex:1 1 55%"><b style="display:block">' + esc(x.name) + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + esc(x.group || '목장 없음') + (x.phone ? ' · 📞 ' + esc(x.phone) : '') + '</span></span>' +
+          '<select data-prole="' + i + '" style="width:auto"' + (x.role === 'pastor' || S.adminRole !== 'pastor' ? ' disabled' : '') + '>' + Object.keys(roleName).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + roleName[k] + '</option>'; }).join('') + '</select>' +
           (CLOUD ? '<select data-pgroup="' + i + '" style="width:auto"><option value="">목장 없음</option>' + S.groups.map(function (g) { return '<option' + (g.name === x.group ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>' +
-            (isStaffMe() ? '<button class="btn small ghost" style="flex:0 0 auto" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑</button>' : '') +
-            (x.role !== 'pastor' ? '<button class="btn small ghost" style="flex:0 0 auto" data-pout="' + i + '">빼기</button>' : '') : '') + '</div>';
+            (isStaffMe() && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn small ghost" style="flex:0 0 auto" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑</button>' : '') +
+            (x.role !== 'pastor' && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn small ghost" style="flex:0 0 auto" data-pout="' + i + '">빼기</button>' : '') : '') + '</div>';
       }).join('') + '</div>' +
-      (CLOUD ? '<p class="sub">' + (isStaffMe() ? '🔑은 비밀번호를 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). ' : '') + '「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
+      (CLOUD ? '<p class="sub">' + (isStaffMe() ? '🔑은 비밀번호를 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 📞는 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요. ' + (S.adminRole !== 'pastor' ? '권한 바꾸기는 목사님만 할 수 있어요. ' : '') : '') + '「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
   }
 
   function adminRoute(sub) {

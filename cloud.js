@@ -300,7 +300,7 @@
     else if (sgs.length) { sub('lessons', 'lessons', [['sg', 'in', sgs]]); sub('answers', 'answers', [['sg', 'in', sgs]]); sub('postsSg', 'posts', [['scope', '==', 'sg'], ['group', 'in', sgs]]); }
     sub('reads', 'reads', []);
     subDoc('settings', 'settings', 'app');
-    if (isStaff()) { sub('notices', 'notices', []); sub('members', 'members', []); sub('newcomers', 'newcomers', []); }
+    if (isStaff()) { sub('notices', 'notices', []); sub('members', 'members', []); sub('newcomers', 'newcomers', []); sub('phones', 'memberPhones', []); }   // 가입 번호: 목사님·간사님만 (2026-12-19)
     else {
       // 「목자님만」 알림은 to = 'leader:목장이름' (2026-11-25)
       sub('notices', 'notices', [['to', 'in', (g ? ['all', g].concat(member.role === 'leader' ? ['leader:' + g] : []) : ['all']).concat(sgs.map(function (x) { return 'sg:' + x; }))]]);
@@ -368,8 +368,9 @@
       .map(function (a) { return { id: a.id, sg: a.sg, lesson: a.lesson, uid: a.uid, name: a.name || '', watched: !!a.watched, a: a.a || [], at: rel(a.ts), reply: a.reply || '', replyBy: a.replyBy || '' }; });
     S.missionNews = (cache.mission || []).slice().sort(byTs).map(function (n) { n.at = n.at || rel(n.ts); return n; });
     var ms = cache.members || cache.groupMembers || [];
-    S.people = ms.filter(function (m) { return m.status === 'approved'; }).map(function (m) { return { id: m.id, name: m.name, role: m.role, group: m.group || '', qt: !!m.qt, sgs: m.sgs || [] }; });
-    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: m.wantGroup || '', at: rel(m.ts), memo: m.memo || '' }; });
+    var ph = {}; (cache.phones || []).forEach(function (p) { var d = String(p.phone || '').replace(/\D/g, ''); ph[p.id] = d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d; });
+    S.people = ms.filter(function (m) { return m.status === 'approved'; }).map(function (m) { return { id: m.id, name: m.name, role: m.role, group: m.group || '', qt: !!m.qt, sgs: m.sgs || [], phone: ph[m.id] || '' }; });
+    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: m.wantGroup || '', at: rel(m.ts), memo: m.memo || '', phone: ph[m.id] || '' }; });
     S.groups = (cache.groups || []).map(function (g) {
       return { id: g.id, name: g.name || g.id, leader: g.leader || '', count: S.people.filter(function (p) { return p.group === (g.name || g.id); }).length };
     }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -464,7 +465,7 @@
     if (/pin-wrong/.test(c)) return '휴대폰 번호나 비밀번호가 맞지 않아요.' + (e && e.left > 0 && e.left <= 3 ? ' (' + e.left + '번 더 틀리면 잠시 막혀요)' : '');
     if (/pin-exists/.test(c)) return '이미 가입한 번호예요. 「로그인」을 눌러 주세요.';
     if (/pin-bad/.test(c)) return '휴대폰 번호와 숫자 4자리 비밀번호를 확인해 주세요.';
-    if (/pin-denied/.test(c)) return '목사님·관리자만 할 수 있어요.';
+    if (/pin-denied/.test(c)) return '이 분의 비밀번호는 목사님만 다시 정할 수 있어요.';
     if (/too-many-requests|rate_limit|rate limit/i.test(c)) return '너무 여러 번 시도했어요. 잠시 뒤에 다시 해 주세요.';
     if (/network|Failed to fetch/i.test(c)) return '인터넷 연결을 확인해 주세요.';
     if (/weak-password|weak_password/i.test(c)) return '비밀번호는 숫자 4자리로 정해 주세요.';

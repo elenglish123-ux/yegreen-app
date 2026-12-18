@@ -15,7 +15,7 @@
   var MENUS = [
     ['', '🏠', '한눈에 보기', ['pastor', 'admin', 'leader'], '운영'],
     ['members', '👤', '가입 승인', ['pastor', 'admin'], '교인'],
-    ['people', '👥', '교인 · 권한', ['pastor'], '교인'],
+    ['people', '👥', '교인 · 권한', ['pastor', 'admin'], '교인'],   // 간사님도 (나연 2026-12-19)
     ['groups', '🏡', '목장 관리', ['pastor', 'admin'], '교인'],
     ['send', '📣', '알림 보내기', ['pastor', 'admin', 'leader'], '소식'],
     ['jubo', '📰', '주보 · 광고', ['pastor', 'admin'], '소식'],
@@ -116,8 +116,8 @@
 
   function members() {
     var groups = [''].concat(S.groups.map(function (g) { return g.name; }));
-    return '<div class="card"><h2>가입 신청 ' + S.pending.length + '건' + (S.pending.length > 1 ? '<button class="btn sm" data-okall style="margin-left:auto">✅ ' + S.pending.length + '명 모두 승인</button>' : '') + '</h2>' + (S.pending.length > 1 ? '<p style="color:var(--muted);font-size:13.5px;margin:0 0 8px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') + (S.pending.length ? '<table><tr><th>이름</th><th>신청일</th><th>메모</th><th>목장 배정</th><th></th></tr>' + S.pending.map(function (a) {
-        return '<tr><td>' + av(a.name) + '<b>' + esc(a.name) + '</b></td><td>' + esc(a.at) + '</td><td style="color:var(--muted)">' + esc(a.memo) + '</td>' +
+    return '<div class="card"><h2>가입 신청 ' + S.pending.length + '건' + (S.pending.length > 1 ? '<button class="btn sm" data-okall style="margin-left:auto">✅ ' + S.pending.length + '명 모두 승인</button>' : '') + '</h2>' + (S.pending.length > 1 ? '<p style="color:var(--muted);font-size:13.5px;margin:0 0 8px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') + (S.pending.length ? '<table><tr><th>이름</th><th>신청일</th><th>' + (CLOUD ? '가입 번호' : '') + '</th><th>메모</th><th>목장 배정</th><th></th></tr>' + S.pending.map(function (a) {
+        return '<tr><td>' + av(a.name) + '<b>' + esc(a.name) + '</b></td><td>' + esc(a.at) + '</td><td>' + esc(a.phone || '') + '</td><td style="color:var(--muted)">' + esc(a.memo) + '</td>' +
           '<td><select class="inline" data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></td>' +
           '<td><div class="actions"><button class="btn ghost sm" data-deny="' + a.id + '">교인 아님</button><button class="btn sm" data-ok="' + a.id + '">승인</button></div></td></tr>';
       }).join('') + '</table>' : '<p class="empty">기다리는 가입 신청이 없어요.</p>') + '</div>' +
@@ -125,12 +125,12 @@
   }
 
   function people() {
-    return '<div class="card"><h2>교인 ' + S.people.length + '명<span style="margin-left:auto;width:220px"><input id="pq" placeholder="이름으로 찾기"></span></h2><table><tr><th>이름</th><th>목장</th><th>큐티 모임</th><th>권한</th></tr>' +
+    return '<div class="card"><h2>교인 ' + S.people.length + '명<span style="margin-left:auto;width:220px"><input id="pq" placeholder="이름으로 찾기"></span></h2><table><tr><th>이름</th><th>' + (CLOUD ? '가입 번호' : '') + '</th><th>목장</th><th>큐티 모임</th><th>권한</th><th></th></tr>' +
       S.people.map(function (x, i) {
-        return '<tr data-pname="' + esc(x.name) + '"><td>' + av(x.name) + '<b>' + esc(x.name) + '</b></td><td>' + esc(x.group || '—') + '</td><td><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-pqt="' + i + '"' + (x.qt ? ' checked' : '') + '>📖</label></td><td><select class="inline" data-prole="' + i + '"' + (x.role === 'pastor' ? ' disabled' : '') + '>' +
-          Object.keys(ROLE_ALL).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + ROLE_ALL[k] + '</option>'; }).join('') + '</select></td></tr>';
-      }).join('') + '</table></div>' +
-      '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">연락처·생일 같은 개인정보를 둘지는 2차 미팅에서 정해요. 지금은 이름·목장·권한만 보여요.</p>';
+        return '<tr data-pname="' + esc(x.name) + '"><td>' + av(x.name) + '<b>' + esc(x.name) + '</b></td><td style="color:var(--muted)">' + esc(x.phone || '') + '</td><td>' + esc(x.group || '—') + '</td><td><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-pqt="' + i + '"' + (x.qt ? ' checked' : '') + '>📖</label></td><td><select class="inline" data-prole="' + i + '"' + (x.role === 'pastor' || S.adminRole !== 'pastor' ? ' disabled' : '') + '>' +
+          Object.keys(ROLE_ALL).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + ROLE_ALL[k] + '</option>'; }).join('') + '</select></td><td>' + (CLOUD && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn ghost sm" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑 비밀번호</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>' + (CLOUD ? '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">🔑 비밀번호: 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 가입 번호는 그분이 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요.' + (S.adminRole !== 'pastor' ? ' 권한 바꾸기와 목사님·관리자 비밀번호는 목사님만 할 수 있어요.' : '') + '</p>' : '') +
+      (CLOUD ? '' : '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">연락처·생일 같은 개인정보를 둘지는 2차 미팅에서 정해요. 지금은 이름·목장·권한만 보여요.</p>');
   }
 
   function groups() {
@@ -539,6 +539,14 @@
       b.disabled = true; put(YG.approve(a.id, g), a.name + '님을 승인했어요' + (g ? ' · ' + g : ''));
     });
     on('[data-deny]', function (b) { if (!confirm('등록 교인이 아니라고 안내할까요?')) return; put(YG.deny(b.dataset.deny), '가입을 거절했어요'); });
+    on('[data-ppin]', function (b) {   // 비밀번호 다시 정해 주기 + 잠금 풀기 (2026-12-19, 앱과 같음)
+      var x = S.people[b.dataset.ppin];
+      var n = prompt(x.name + '님의 새 비밀번호(숫자 4자리)를 적어 주세요.\n정한 숫자는 본인께 직접 알려 드리고, 로그인한 뒤 「비밀번호 바꾸기」로 바꾸시라고 말씀해 주세요.');
+      if (n == null) return;
+      n = n.replace(/\D/g, '');
+      if (!/^\d{4}$/.test(n)) { toast('숫자 4자리로 적어 주세요'); return; }
+      YG.resetPin(x.id, n).then(function () { toast(x.name + '님 비밀번호를 새로 정했어요 🔑'); }, function (e) { toast(YG.authMessage(e)); });
+    });
     document.querySelectorAll('[data-prole]').forEach(function (s) { s.onchange = function () { var p = S.people[s.dataset.prole]; put(YG.setRole(p.id, s.value), p.name + '님 권한을 바꿨어요'); }; });
     document.querySelectorAll('[data-pqt]').forEach(function (c) { c.onchange = function () { var p = S.people[c.dataset.pqt]; put(YG.setQt(p.id, c.checked), p.name + (c.checked ? '님을 큐티 모임에 넣었어요 📖' : '님을 큐티 모임에서 뺐어요')); }; });
     var pq = $('#pq'); if (pq) pq.oninput = function () { var v = pq.value.trim(); document.querySelectorAll('[data-pname]').forEach(function (r) { r.hidden = v && r.dataset.pname.indexOf(v) < 0; }); };
