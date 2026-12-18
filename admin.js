@@ -116,7 +116,7 @@
 
   function members() {
     var groups = [''].concat(S.groups.map(function (g) { return g.name; }));
-    return '<div class="card"><h2>가입 신청 ' + S.pending.length + '건</h2>' + (S.pending.length ? '<table><tr><th>이름</th><th>신청일</th><th>메모</th><th>목장 배정</th><th></th></tr>' + S.pending.map(function (a) {
+    return '<div class="card"><h2>가입 신청 ' + S.pending.length + '건' + (S.pending.length > 1 ? '<button class="btn sm" data-okall style="margin-left:auto">✅ ' + S.pending.length + '명 모두 승인</button>' : '') + '</h2>' + (S.pending.length > 1 ? '<p style="color:var(--muted);font-size:13.5px;margin:0 0 8px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') + (S.pending.length ? '<table><tr><th>이름</th><th>신청일</th><th>메모</th><th>목장 배정</th><th></th></tr>' + S.pending.map(function (a) {
         return '<tr><td>' + av(a.name) + '<b>' + esc(a.name) + '</b></td><td>' + esc(a.at) + '</td><td style="color:var(--muted)">' + esc(a.memo) + '</td>' +
           '<td><select class="inline" data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></td>' +
           '<td><div class="actions"><button class="btn ghost sm" data-deny="' + a.id + '">교인 아님</button><button class="btn sm" data-ok="' + a.id + '">승인</button></div></td></tr>';
@@ -475,6 +475,11 @@
     on('[data-role]', function (b) { S.adminRole = b.dataset.role; save(); route(); });
     on('[data-logout]', function () { if (CLOUD) YG.logout(); });
     if (CLOUD) return bindCloud(on);
+    on('[data-okall]', function () {
+      var list = okAllList(); if (!list.length || !okAllAsk(list)) return;
+      list.forEach(function (x) { S.people.push({ name: x.a.name, role: 'member', group: x.g }); S.groups.forEach(function (y) { if (y.name === x.g) y.count++; }); });
+      S.pending = []; save(); toast(list.length + '명을 승인했어요'); route();
+    });
     on('[data-ok]', function (b) {
       var a = S.pending.filter(function (x) { return x.id === b.dataset.ok; })[0], g = $('[data-pg="' + a.id + '"]').value;
       S.pending = S.pending.filter(function (x) { return x !== a; });
@@ -515,8 +520,20 @@
   }
 
   // ---------- 서버 모드 버튼들: 같은 화면, 저장만 서버(cloud.js)로 ----------
+  // 가입 신청 모두 승인 (나연 2026-12-19): 이름을 한 번 보여 주고 확인받은 뒤, 줄마다 고른 목장 그대로 승인
+  function okAllList() {
+    return S.pending.map(function (a) { var s = $('[data-pg="' + a.id + '"]'); return { a: a, g: s ? s.value : '' }; });
+  }
+  function okAllAsk(list) {
+    return confirm('아래 ' + list.length + '명을 모두 승인할까요?\n\n' + list.map(function (x) { return '· ' + x.a.name + (x.g ? ' (' + x.g + ')' : ''); }).join('\n') + '\n\n모르는 분이 있으면 「취소」를 누르고 「교인 아님」으로 먼저 빼 주세요.');
+  }
   function bindCloud(on) {
     function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+    on('[data-okall]', function (b) {
+      var list = okAllList(); if (!list.length || !okAllAsk(list)) return;
+      b.disabled = true; b.textContent = '승인하는 중…';
+      put(Promise.all(list.map(function (x) { return YG.approve(x.a.id, x.g); })), list.length + '명을 승인했어요').then(function () { b.disabled = false; });
+    });
     on('[data-ok]', function (b) {
       var a = byId(S.pending, b.dataset.ok), g = $('[data-pg="' + a.id + '"]').value;
       b.disabled = true; put(YG.approve(a.id, g), a.name + '님을 승인했어요' + (g ? ' · ' + g : ''));

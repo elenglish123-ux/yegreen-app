@@ -2961,7 +2961,7 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3057,6 +3057,7 @@
     adminTop(1);
     var groups = [''].concat(S.groups.map(function (g) { return g.name; }));
     return '<div class="sec-title"><b>가입 신청 ' + S.pending.length + '</b></div>' +
+      (S.pending.length > 1 ? '<button class="btn" data-okall style="margin-bottom:12px">✅ ' + S.pending.length + '명 모두 승인</button><p class="sub" style="margin:-4px 0 12px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') +
       (S.pending.map(function (a) {
         return '<div class="card"><div class="who">' + av(a.name) + '<div><b>' + esc(a.name) + '</b><div class="sub">' + esc(a.at) + ' 신청 · ' + esc(a.memo) + '</div></div></div>' +
           '<label class="field" style="margin:10px 0"><span>목장 배정</span><select data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></label>' +
@@ -3230,9 +3231,21 @@
       default: return adminHome();
     }
   }
+  // 가입 신청 모두 승인 (나연 2026-12-19): 이름을 한 번 보여 주고 확인받은 뒤, 카드마다 고른 목장 그대로 승인
+  function okAllList() {
+    return S.pending.map(function (a) { var s = document.querySelector('[data-pg="' + a.id + '"]'); return { a: a, g: s ? s.value : '' }; });
+  }
+  function okAllAsk(list) {
+    return confirm('아래 ' + list.length + '명을 모두 승인할까요?\n\n' + list.map(function (x) { return '· ' + x.a.name + (x.g ? ' (' + x.g + ')' : ''); }).join('\n') + '\n\n모르는 분이 있으면 「취소」를 누르고 「교인 아님」으로 먼저 빼 주세요.');
+  }
   // 서버 모드 관리자 버튼들: 모두 서버에 쓰고, 화면은 서버 변화로 다시 그려짐
   function bindAdminCloud() {
     var on = function (sel, fn) { document.querySelectorAll(sel).forEach(function (b) { b.onclick = function (e) { fn(b, e); }; }); };
+    on('[data-okall]', function (b) {
+      var list = okAllList(); if (!list.length || !okAllAsk(list)) return;
+      b.disabled = true; b.textContent = '승인하는 중…';
+      put(Promise.all(list.map(function (x) { return YG.approve(x.a.id, x.g); })), list.length + '명을 승인했어요').then(function () { b.disabled = false; });
+    });
     on('[data-ok]', function (b) {
       var a = S.pending.filter(function (x) { return x.id === b.dataset.ok; })[0], g = document.querySelector('[data-pg="' + a.id + '"]').value;
       b.disabled = true; put(YG.approve(a.id, g), a.name + '님을 승인했어요' + (g ? ' · ' + g : ''));
@@ -3309,6 +3322,11 @@
     bindAdmin();
     var on = function (sel, fn) { document.querySelectorAll(sel).forEach(function (b) { b.onclick = function (e) { fn(b, e); }; }); };
     on('[data-role]', function (b) { S.adminRole = b.dataset.role; save(); route(); });
+    on('[data-okall]', function () {
+      var list = okAllList(); if (!list.length || !okAllAsk(list)) return;
+      list.forEach(function (x) { S.people.push({ name: x.a.name, role: 'member', group: x.g }); S.groups.forEach(function (y) { if (y.name === x.g) y.count++; }); });
+      S.pending = []; save(); toast(list.length + '명을 승인했어요'); route();
+    });
     on('[data-ok]', function (b) {
       var a = S.pending.filter(function (x) { return x.id === b.dataset.ok; })[0], g = document.querySelector('[data-pg="' + a.id + '"]').value;
       S.pending = S.pending.filter(function (x) { return x !== a; });
