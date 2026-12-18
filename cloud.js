@@ -146,6 +146,18 @@
           });
         },
         signIn: function (e, p) { return cl.auth.signInWithPassword({ email: e, password: p }).then(authFail).then(function (d) { return d.user.id; }); },
+        // 로그인 잠금 (2026-12-18): 번호·4자리는 서버 login 함수가 확인하고 틀린 횟수를 셈. 맞으면 세션만 받아 붙임
+        pin: function (body, token) {
+          var h = { 'content-type': 'application/json', apikey: sb.key, authorization: 'Bearer ' + (token || sb.key) };
+          return fetch(sb.url.replace(/\/$/, '') + '/functions/v1/login', { method: 'POST', headers: h, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return { error: 'server' }; }); })
+            .then(function (d) {
+              if (d.error) { var er = new Error('pin-' + d.error); er.code = 'pin-' + d.error; er.left = d.left; er.until = d.until; throw er; }
+              if (!d.access_token) return d;
+              return cl.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token }).then(authFail).then(function (x) { return x.user.id; });
+            });
+        },
+        pinToken: function () { return cl.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session.access_token : ''; }); },
         signOut: function () { return cl.auth.signOut(); },
         changePassword: function (oldP, newP) {   // 지금 비밀번호로 한 번 더 로그인해 확인한 뒤 바꿈 (2026-11-29)
           return cl.auth.getUser().then(authFail).then(function (d) {
@@ -415,13 +427,13 @@
 
   YG.join = function (f) {
     var phone = phoneDigits(f.phone); justIn = true;
-    return A.signUp(emailOf(phone), pwOf(f.pin)).then(function (newUid) {
+    return (A.pin ? A.pin({ action: 'join', phone: phone, pin: String(f.pin) }) : A.signUp(emailOf(phone), pwOf(f.pin))).then(function (newUid) {
       uid = newUid;
       return A.set('members', newUid, { name: f.name, group: '', wantGroup: f.group || '', memo: f.memo || '', status: 'pending', role: 'member', ts: now(), agreedAt: now() })
         .then(function () { return A.set('memberPhones', newUid, { phone: phone }); });
     });
   };
-  YG.login = function (phone, pin) { justIn = true; return A.signIn(emailOf(phone), pwOf(pin)); };
+  YG.login = function (phone, pin) { justIn = true; return A.pin ? A.pin({ action: 'login', phone: phoneDigits(phone), pin: String(pin) }) : A.signIn(emailOf(phone), pwOf(pin)); };
   // 로그아웃하면 이 휴대폰의 알림 등록도 지움 — 다음에 쓰는 분에게 앞사람 알림이 가지 않게 (2026-12-17). 오래 걸리면 기다리지 않고 로그아웃
   function dropPush() {
     if (!uid || !navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return Promise.resolve();
@@ -433,11 +445,26 @@
   }
   function pushId(ep) { ep = String(ep || ''); var h = 0; for (var i = 0; i < ep.length; i++) h = (h * 31 + ep.charCodeAt(i)) >>> 0; return uid + '_' + h.toString(36); }
   YG.logout = function () { return dropPush().then(function () { return A.signOut(); }); };
-  YG.changePin = function (oldPin, newPin) { return need() || A.changePassword(pwOf(oldPin), pwOf(newPin)); };
+  YG.changePin = function (oldPin, newPin) {
+    if (need()) return need();
+    if (A.pin) return A.pinToken().then(function (t) { return A.pin({ action: 'pin', old: String(oldPin), new: String(newPin) }, t); });
+    return A.changePassword(pwOf(oldPin), pwOf(newPin));
+  };
+  // 교역자가 비밀번호 다시 정해 주기 + 잠금 풀기 (목사님·관리자, 서버가 다시 확인)
+  YG.resetPin = function (memberId, newPin) {
+    if (need()) return need();
+    if (!A.pin) return Promise.reject(new Error('서버에서만 돼요'));
+    return A.pinToken().then(function (t) { return A.pin({ action: 'reset', uid: memberId, new: String(newPin) }, t); });
+  };
   YG.authMessage = function (e) {
     var c = A && A.authError(e) || '';
     if (/email-already-in-use|user_already_exists|already registered/i.test(c)) return '이미 가입한 번호예요. 「로그인」을 눌러 주세요.';
     if (/invalid-credential|wrong-password|user-not-found|invalid-login|invalid_credentials|Invalid login/i.test(c)) return '휴대폰 번호나 비밀번호가 맞지 않아요.';
+    if (/pin-locked/.test(c)) { var m = e && e.until ? Math.max(1, Math.ceil((new Date(e.until) - Date.now()) / 60000)) : 10; return '비밀번호를 여러 번 틀려서 잠시 막아 두었어요. ' + (m >= 60 ? Math.ceil(m / 60) + '시간' : m + '분') + ' 뒤에 다시 해 주세요. 급하면 교역자께 말씀해 주세요.'; }
+    if (/pin-wrong/.test(c)) return '휴대폰 번호나 비밀번호가 맞지 않아요.' + (e && e.left > 0 && e.left <= 3 ? ' (' + e.left + '번 더 틀리면 잠시 막혀요)' : '');
+    if (/pin-exists/.test(c)) return '이미 가입한 번호예요. 「로그인」을 눌러 주세요.';
+    if (/pin-bad/.test(c)) return '휴대폰 번호와 숫자 4자리 비밀번호를 확인해 주세요.';
+    if (/pin-denied/.test(c)) return '목사님·관리자만 할 수 있어요.';
     if (/too-many-requests|rate_limit|rate limit/i.test(c)) return '너무 여러 번 시도했어요. 잠시 뒤에 다시 해 주세요.';
     if (/network|Failed to fetch/i.test(c)) return '인터넷 연결을 확인해 주세요.';
     if (/weak-password|weak_password/i.test(c)) return '비밀번호는 숫자 4자리로 정해 주세요.';

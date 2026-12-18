@@ -847,3 +847,8 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .chip.bd-chip { background: #e8f1fa; border-color: #a9c9e6; color: #1f5f94; } .chip.bd-chip.on { background: #1f5f94; border-color: #1f5f94; color: #fff; }
 .bd-zone { --bd: #1f5f94; display: flex; flex-direction: column; gap: 12px; } .card.bd-zone { display: block; }
 .bd-zone .bd-item { border-left: 4px solid #7fb0da; } .bd-zone .bd-ic, .bd-zone .bd-table th { background: #e8f1fa; color: var(--bd); } .bd-zone .label { color: var(--bd); } .bd-zone .btn.ghost { color: var(--bd); border-color: var(--bd); }
+/* 내 알람 (2026-12-18 시안) */
+.alm-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; } .alm-row + .alm-row { border-top: 1px solid var(--line); } .alm-row.off .alm-main { opacity: .45; }
+.alm-row button, .card.list .alm-row button { background: none; border: 0; padding: 0; font: inherit; color: inherit; } .alm-row .alm-main, .card.list .alm-row .alm-main { flex: 1 1 auto; align-items: flex-start; width: auto; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; } .alm-main b { font-size: 1.35rem; } .alm-main span { color: var(--muted); font-size: .92rem; } .card.list .alm-row [data-alon] { flex: none; width: auto; } .alm-row .tg { display: block; margin: 0; }
+.alm-form { display: flex; flex-direction: column; gap: 14px; } .alm-form [hidden] { display: none; } .alm-k { flex-wrap: wrap; margin: 0; padding: 0; }
+.alm-d { display: flex; gap: 6px; } .alm-d button { flex: 1; height: 42px; border-radius: 50px; border: 1.5px solid #e2ddd3; background: #fff; font: inherit; font-weight: 700; color: #6f6a60; } .alm-d .on { background: var(--green); border-color: var(--green); color: #fff; }

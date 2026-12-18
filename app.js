@@ -2753,6 +2753,7 @@
     fill(html); dim.onclick = close;
     sh.onclick = function (e) { var b = e.target.closest('[data-do]'); if (b) on(b.dataset.do, close, fill, b); };
     document.body.append(dim, sh);
+    return { el: sh, close: close };
   }
   function doLogout(wipe) {
     var who = ACCT, had = privCounts().length;
@@ -2913,8 +2914,45 @@
       if (a === o) return say('지금 비밀번호와 다른 숫자로 정해 주세요.');
       var btn = f.querySelector('.btn'); btn.disabled = true; say('');
       YG.changePin(o, a).then(function () { toast('비밀번호를 바꿨어요 🔑'); location.hash = '#/more'; },
-        function (er) { btn.disabled = false; say(/invalid|credential|login/i.test(String(er && (er.code || er.message))) ? '지금 비밀번호가 맞지 않아요.' : YG.authMessage(er)); });
+        function (er) { btn.disabled = false; say(/invalid|credential|login|pin-wrong/i.test(String(er && (er.code || er.message))) ? '지금 비밀번호가 맞지 않아요.' + (er.left > 0 && er.left <= 3 ? ' (' + er.left + '번 더 틀리면 잠시 막혀요)' : '') : YG.authMessage(er)); });
     };
+  }
+  // ---------- 내 알람 (나연 2026-12-18 시안): 정한 시각에 나에게만. 서버 준비 전이라 실제 앱에는 안 보임 ----------
+  var ALARM = !CLOUD;
+  var AL_KINDS = [['pray', '🙏', '기도', '#/talk/prayer'], ['qt', '📖', '큐티', '#/talk/bible?t=qt'], ['read', '📚', '성경읽기', '#/talk/bible'], ['thanks', '💛', '감사 기도', '#/talk/prayer?p=vow&c=thanks'], ['etc', '⏰', '직접 쓰기', '#/']];
+  var AL_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  function alKind(k) { return AL_KINDS.filter(function (x) { return x[0] === k; })[0] || AL_KINDS[4]; }
+  function alTime(s) { var h = +s.slice(0, 2), m = s.slice(3); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + m; }
+  function alDays(d) { var k = d.slice().sort().join(''); return k === '0123456' ? '매일' : k === '12345' ? '평일' : k === '06' ? '주말' : d.slice().sort().map(function (x) { return AL_DAYS[x]; }).join(' · '); }
+  function alarmBox() {
+    if (!ALARM || !S.me || !S.me.approved) return '';
+    var l = (S.alarms || []).slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    return '<div class="sec-title"><b>⏰ 내 알람</b><span class="sub">나에게만 와요</span></div>' +
+      (l.length ? '<div class="card list" style="padding:2px 16px">' + l.map(function (a) {
+        return '<div class="alm-row' + (a.on ? '' : ' off') + '"><button type="button" class="alm-main" data-aledit="' + esc(a.id) + '"><b>' + alTime(a.time) + '</b><span>' + alKind(a.kind)[1] + ' ' + esc(a.title) + ' · ' + alDays(a.days) + '</span></button><button type="button" data-alon="' + esc(a.id) + '" aria-label="켜고 끄기"><span class="tg' + (a.on ? ' on' : '') + '"></span></button></div>';
+      }).join('') + '</div>' : '<p class="sub" style="margin:0 4px">기도나 큐티할 시간을 정해 두면 휴대폰이 알려 드려요.</p>') +
+      (l.length < 10 ? '<button type="button" class="btn ghost" data-aledit="">＋ 알람 만들기</button>' : '');
+  }
+  function alarmSheet(id) {
+    var a = (S.alarms || []).filter(function (x) { return x.id === id; })[0], k = a ? a.kind : 'pray', d = a ? a.days : [0, 1, 2, 3, 4, 5, 6];
+    var box = openSheet('<form id="alForm" class="alm-form"><b class="h2">' + (a ? '알람 고치기' : '알람 만들기') + '</b>' +
+      '<div class="chips alm-k">' + AL_KINDS.map(function (x) { return '<button type="button" class="chip' + (x[0] === k ? ' on' : '') + '" data-k="' + x[0] + '">' + x[1] + ' ' + x[2] + '</button>'; }).join('') + '</div>' +
+      '<label class="field" id="alName"' + (k === 'etc' ? '' : ' hidden') + '><span>알람 이름</span><input name="title" maxlength="20" placeholder="예: 가족 기도" value="' + (a && k === 'etc' ? esc(a.title) : '') + '"></label>' +
+      '<label class="field"><span>시간</span><input type="time" name="time" required value="' + (a ? a.time : '07:00') + '"></label>' +
+      '<div class="field"><span>요일</span><div class="alm-d">' + AL_DAYS.map(function (x, i) { return '<button type="button" class="' + (d.indexOf(i) >= 0 ? 'on' : '') + '" data-d="' + i + '">' + x + '</button>'; }).join('') + '</div></div>' +
+      '<div class="note">🔒 알람은 나만 볼 수 있어요. 휴대폰 화면에는 알람 이름이 보여요.</div>' +
+      '<button class="btn">' + (a ? '저장하기' : '알람 만들기') + '</button>' + (a ? '<button type="button" class="btn ghost" data-aldel>지우기</button>' : '') + '</form>', function () {}), f = box.el.querySelector('#alForm'), close = box.close;
+      f.querySelector('.alm-k').onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; k = b.dataset.k; this.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); f.querySelector('#alName').hidden = k !== 'etc'; };
+      f.querySelector('.alm-d').onclick = function (e) { var b = e.target.closest('[data-d]'); if (b) b.classList.toggle('on'); };
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var ds = [].map.call(f.querySelectorAll('.alm-d .on'), function (b) { return +b.dataset.d; }), ti = k === 'etc' ? f.querySelector('[name=title]').value.trim() : alKind(k)[2], tm = f.querySelector('[name=time]').value;
+        if (!ti) return toast('알람 이름을 적어 주세요.');
+        if (!ds.length) return toast('요일을 하나 이상 골라 주세요.');
+        var n = { id: a ? a.id : 'al' + Date.now(), kind: k, title: ti, time: tm.slice(0, 5), days: ds, on: true };
+        S.alarms = (S.alarms || []).filter(function (x) { return x.id !== n.id; }).concat(n); save(); close(); route(); toast(alTime(n.time) + '에 알려 드릴게요 ⏰');
+      };
+      var x = f.querySelector('[data-aldel]'); if (x) x.onclick = function () { S.alarms = S.alarms.filter(function (y) { return y.id !== a.id; }); save(); close(); route(); toast('알람을 지웠어요'); };
   }
   // 알림함·설정
   function alerts() {
@@ -2923,7 +2961,8 @@
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1218c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+      alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
         return '<a class="card" href="' + esc(n.url || '#/') + '" data-nid="' + n.id + '" style="display:flex;gap:10px;padding:13px 15px">' + (n.read ? '<span style="width:8px"></span>' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--red);margin-top:7px;flex:none"></span>') +
@@ -2931,12 +2970,14 @@
       }).join('') || '<p class="empty">받은 알림이 없어요.</p>') +
       '<div class="sec-title"><b>받을 알림</b></div><div class="card list" style="padding:2px 16px">' +
         ALERT_KINDS.map(function (k) { return '<button data-al="' + k[0] + '">' + k[1] + '<span class="tg right' + (S.alerts[k[0]] ? ' on' : '') + '"></span></button>'; }).join('') +
-        '<button data-al="diary">감사 기도 · 밤 9시<span class="tg right' + (S.alerts.diary ? ' on' : '') + '"></span></button>' +
+        (ALARM ? '' : '<button data-al="diary">감사 기도 · 밤 9시<span class="tg right' + (S.alerts.diary ? ' on' : '') + '"></span></button>') +
         '<button data-al="missed">성경읽기 밀린 말씀 · 토요일 저녁<span class="tg right' + (S.alerts.missed !== false ? ' on' : '') + '"></span></button>' +
         '<button data-al="quiet">밤 10시~아침 7시 조용히<span class="tg right' + (S.alerts.quiet ? ' on' : '') + '"></span></button></div>';
     return html;
   }
   function bindAlerts() {
+    document.querySelectorAll('[data-aledit]').forEach(function (b) { b.onclick = function () { alarmSheet(b.dataset.aledit); }; });
+    document.querySelectorAll('[data-alon]').forEach(function (b) { b.onclick = function () { var a = S.alarms.filter(function (x) { return x.id === b.dataset.alon; })[0]; a.on = !a.on; save(); route(); }; });
     document.querySelectorAll('[data-al]').forEach(function (b) {
       b.onclick = function () { var k = b.dataset.al; S.alerts[k] = !(k === 'missed' ? S.alerts[k] !== false : S.alerts[k]); /* 밀린 말씀 안내는 처음에 켜져 있음 */ save(); b.querySelector('.tg').classList.toggle('on', S.alerts[k]); };
     });
@@ -3160,12 +3201,13 @@
     var roleName = { pastor: '담임목사', admin: '관리자', leader: '목자', member: '성도' };
     return '<input id="pq" placeholder="이름으로 찾기">' +
       '<div class="card list" style="padding:2px 16px">' + S.people.map(function (x, i) {
-        return '<div class="it" data-pname="' + esc(x.name) + '">' + av(x.name, 34) + '<span style="flex:1"><b style="display:block">' + esc(x.name) + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + esc(x.group || '목장 없음') + '</span></span>' +
+        return '<div class="it" data-pname="' + esc(x.name) + '" style="flex-wrap:wrap;row-gap:8px">' + av(x.name, 34) + '<span style="flex:1 1 55%"><b style="display:block">' + esc(x.name) + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + esc(x.group || '목장 없음') + '</span></span>' +
           '<select data-prole="' + i + '" style="width:auto"' + (x.role === 'pastor' ? ' disabled' : '') + '>' + Object.keys(roleName).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + roleName[k] + '</option>'; }).join('') + '</select>' +
           (CLOUD ? '<select data-pgroup="' + i + '" style="width:auto"><option value="">목장 없음</option>' + S.groups.map(function (g) { return '<option' + (g.name === x.group ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>' +
+            (isStaffMe() ? '<button class="btn small ghost" style="flex:0 0 auto" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑</button>' : '') +
             (x.role !== 'pastor' ? '<button class="btn small ghost" style="flex:0 0 auto" data-pout="' + i + '">빼기</button>' : '') : '') + '</div>';
       }).join('') + '</div>' +
-      (CLOUD ? '<p class="sub">「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
+      (CLOUD ? '<p class="sub">' + (isStaffMe() ? '🔑은 비밀번호를 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). ' : '') + '「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
   }
 
   function adminRoute(sub) {
@@ -3229,6 +3271,14 @@
     on('[data-remove]', function (b) { if (!confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return; put(YG.removePost(postOf(b.dataset.remove)), '글을 지웠어요'); });
     document.querySelectorAll('[data-prole]').forEach(function (s) { s.onchange = function () { put(YG.setRole(S.people[s.dataset.prole].id, s.value), '권한을 바꿨어요'); }; });
     document.querySelectorAll('[data-pgroup]').forEach(function (s) { s.onchange = function () { put(YG.setGroup(S.people[s.dataset.pgroup].id, s.value), '목장을 바꿨어요'); }; });
+    on('[data-ppin]', function (b) {   // 비밀번호 다시 정해 주기 + 잠금 풀기 (2026-12-18)
+      var x = S.people[b.dataset.ppin];
+      var n = prompt(x.name + '님의 새 비밀번호(숫자 4자리)를 적어 주세요.\n정한 숫자는 본인께 직접 알려 드리고, 로그인한 뒤 「비밀번호 바꾸기」로 바꾸시라고 말씀해 주세요.');
+      if (n == null) return;
+      n = n.replace(/\D/g, '');
+      if (!/^\d{4}$/.test(n)) { toast('숫자 4자리로 적어 주세요'); return; }
+      YG.resetPin(x.id, n).then(function () { toast(x.name + '님 비밀번호를 새로 정했어요 🔑'); }, function (e) { toast(YG.authMessage(e)); });
+    });
     on('[data-pout]', function (b) {
       var x = S.people[b.dataset.pout];
       if (!confirm(x.name + '님을 앱에서 뺄까요? 다시 들어오려면 새로 승인해야 해요.')) return;
