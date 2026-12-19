@@ -2972,7 +2972,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219d <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219e <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3068,10 +3068,11 @@
     adminTop(1);
     var groups = [''].concat(S.groups.map(function (g) { return g.name; }));
     return '<div class="sec-title"><b>가입 신청 ' + S.pending.length + '</b></div>' +
+      (S.pending.length ? '<p class="sub" style="margin:0 0 10px;color:#7a5b1e;background:#fbf6ea;border-radius:10px;padding:8px 10px">👶 만 14세 미만 어린이·학생은 부모님께 허락을 받은 뒤 승인해 주세요. 허락을 못 받으면 「교인 아님」으로 빼 주세요.</p>' : '') +
       (S.pending.length > 1 ? '<button class="btn" data-okall style="margin-bottom:12px">✅ ' + S.pending.length + '명 모두 승인</button><p class="sub" style="margin:-4px 0 12px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') +
       (S.pending.map(function (a) {
         return '<div class="card"><div class="who">' + av(a.name) + '<div><b>' + esc(a.name) + '</b><div class="sub">' + esc(a.at) + ' 신청' + (a.phone ? ' · 📞 ' + esc(a.phone) : '') + (a.memo ? ' · ' + esc(a.memo) : '') + '</div></div></div>' +
-          '<label class="field" style="margin:10px 0"><span>목장 배정</span><select data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select>' + (a.hinted === 'name' ? '<small style="display:block;margin-top:4px;color:#b26b00">📋 이름으로 찾은 목장이에요 · 같은 분인지 확인해 주세요</small>' : a.hinted ? '<small style="display:block;margin-top:4px;color:var(--green-d)">📋 교회 명단에 있는 목장이에요</small>' : '') + '</label>' +
+          '<label class="field" style="margin:10px 0"><span>목장 배정</span><select data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select>' + (a.hinted === 'name' ? '<small style="display:block;margin-top:4px;color:#b26b00">📋 이름으로 찾은 목장이에요 · 같은 분인지 확인해 주세요</small>' : a.hinted ? '<small style="display:block;margin-top:4px;color:var(--green-d)">📋 교회 명단에 있는 목장이에요' + (a.lead ? ' · <b>👑 목자</b><br>승인하면 목자 권한이 자동으로 생겨요' : '') + '</small>' : '') + '</label>' +
           '<div class="row"><button class="btn small ghost" data-deny="' + a.id + '">교인 아님</button><button class="btn small" data-ok="' + a.id + '">승인</button></div></div>';
       }).join('') || '<p class="empty">기다리는 가입 신청이 없어요.</p>') +
       '<p class="sub">승인하면 신청한 분에게 "앱이 열렸어요" 알림이 가요. 교인이 아니면 정중한 안내 알림이 가요.</p>' + (S.pending.length ? '<div class="note">📞 번호가 이상해 보이면 그분께 여쭤보세요. 틀렸으면 「교인 아님」을 누르고, 맞는 번호로 다시 가입해 달라고 해 주세요.</div>' : '');

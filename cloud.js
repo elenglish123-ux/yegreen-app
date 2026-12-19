@@ -378,7 +378,7 @@
     var ph = {}; (cache.phones || []).forEach(function (p) { var d = String(p.phone || '').replace(/\D/g, ''); ph[p.id] = d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d; });
     S.people = ms.filter(function (m) { return m.status === 'approved'; }).map(function (m) { return { id: m.id, name: m.name, role: m.role, group: m.group || '', qt: !!m.qt, sgs: m.sgs || [], phone: ph[m.id] || '' }; });
     var hint = cache.hint || {}, hg = function (h) { return h ? (typeof h === 'string' ? h : h.g || '') : ''; };
-    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: hg(hint[m.id]) || m.wantGroup || '', hinted: hint[m.id] ? (hint[m.id].by === 'name' ? 'name' : 'phone') : '', at: rel(m.ts), memo: m.memo || '', phone: ph[m.id] || '' }; });
+    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: hg(hint[m.id]) || m.wantGroup || '', hinted: hint[m.id] ? (hint[m.id].by === 'name' ? 'name' : 'phone') : '', lead: !!(hint[m.id] && hint[m.id].lead), at: rel(m.ts), memo: m.memo || '', phone: ph[m.id] || '' }; });
     var hk = isStaff() && A.hint ? S.pending.map(function (a) { return a.id + (ph[a.id] ? '+' : ''); }).join(',') : '';
     if (hk && hk !== hintKey) { hintKey = hk; A.hint(function (h) { cache.hint = h; rebuild(); }); }
     S.groups = (cache.groups || []).map(function (g) {
