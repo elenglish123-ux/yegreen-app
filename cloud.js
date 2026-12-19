@@ -183,6 +183,7 @@
         // 앱 사용 현황 (2026-12-19): 하루 한 번 「오늘 열었음」만 남기고, 목사님·간사님은 숫자만 받음
         visit: function () { cl.rpc('yg_visit').then(function () {}, function () {}); },
         usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
+        sgJoin: function (name, on) { return cl.rpc('yg_sg_join', { p_name: name, p_on: !!on }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('들어갈 수 없는 방이에요'); rerun('members'); rerun('sgroups'); }); },
         hint: function (cb) { cl.rpc('yg_group_hint').then(function (r) { cb(r.error ? {} : (r.data || {})); }, function () { cb({}); }); },
         // 우리 목장 식구: 이름·역할·목장만 (가입 메모·신청 시각은 서버가 주지 않음, 2026-12-17). 서버에 함수가 아직 없으면 예전 방식으로
         people: function (g, cb, err) {
@@ -358,7 +359,7 @@
     S.posts = posts.filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; }).sort(byTs);
     S.family = (cache.family || []).slice();
     S.board = (cache.board || []).map(function (x) { return { id: x.id, title: String(x.title || ''), text: String(x.text || ''), pin: x.pin === true, ts: Number(x.ts) || 0, img: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.img || '') ? x.img : '' }; });
-    S.sgroups = (cache.sgroups || []).map(function (g) { return { id: g.id, name: g.name || g.id, kind: g.kind || 'etc', desc: g.desc || '', leader: g.leader || '', leaderUid: g.leaderUid || '', names: g.names || [] }; })
+    S.sgroups = (cache.sgroups || []).map(function (g) { return { id: g.id, name: g.name || g.id, kind: g.kind || 'etc', open: !!g.open, desc: g.desc || '', leader: g.leader || '', leaderUid: g.leaderUid || '', names: g.names || [] }; })
       .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     S.lessons = (cache.lessons || []).concat(cache.lessonsLead || []).map(function (l) { return { id: l.id, sg: l.sg, no: l.no || 0, title: l.title || '', url: YG.webUrl(l.url), note: l.note || '', qs: l.qs || [] }; });
     var leadSg = S.sgroups.filter(function (g) { return g.leaderUid === uid; }).map(function (g) { return g.name; });
@@ -527,7 +528,8 @@
   YG.delBoard = function (b) { return A.del('board', b.id); };
   YG.notice = function (msg, to) { return A.add('notices', { kind: msg.kind || 'notice', title: msg.title, body: msg.body || '', url: msg.url || '#/', to: to || 'all', ts: now(), by: myName() }); };
   // 소그룹 (2026-11-27)
-  YG.addSgroup = function (g) { return A.set('sgroups', g.name, { name: g.name, kind: g.kind || 'etc', desc: g.desc || '', leader: '', leaderUid: '', names: [], ts: now() }); };
+  YG.sgJoin = function (name, on) { return A.sgJoin(name, on); };   // 중보기도방 스스로 들어가기·나가기 (2026-12-19)
+  YG.addSgroup = function (g) { return A.set('sgroups', g.name, { name: g.name, kind: g.kind || 'etc', open: !!g.open, desc: g.desc || '', leader: '', leaderUid: '', names: [], ts: now() }); };
   YG.updSgroup = function (g, patch) { return A.update('sgroups', g.id || g.name, patch); };
   YG.delSgroup = function (g) { return A.del('sgroups', g.id || g.name); };
   YG.setSgMember = function (g, p, on) {   // 교인 문서의 sgs + 소그룹 문서의 이름 목록을 함께

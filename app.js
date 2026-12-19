@@ -1484,7 +1484,7 @@
   // ================= 소모임 (나연 2026-11-27) =================
   // 목장과 따로 여러 개에 들 수 있는 모임: 새신자반 · 목자학교 · 여선교회 등. 교회(관리자)가 만들고 식구를 넣음.
   // 소모임방: 소개 · 교육 영상(보고 나서 질문에 답하기) · 소모임 나눔. 답변은 쓴 사람 · 담당자 · 목사님/관리자만 봐요.
-  var SG_KINDS = [['newcomer', '🌱', '새신자'], ['school', '📚', '양육·훈련'], ['committee', '📋', '위원회'], ['dept', '🏛', '부서'], ['sunday', '🧒', '주일학교'], ['mission', '🙌', '선교회'], ['qt', '📖', '큐티'], ['etc', '👥', '기타 모임']];
+  var SG_KINDS = [['newcomer', '🌱', '새신자'], ['school', '📚', '양육·훈련'], ['committee', '📋', '위원회'], ['dept', '🏛', '부서'], ['sunday', '🧒', '주일학교'], ['mission', '🙌', '선교회'], ['qt', '📖', '큐티'], ['prayer', '🙏', '중보기도'], ['etc', '👥', '기타 모임']];
   function sgKind(k) { return SG_KINDS.filter(function (x) { return x[0] === k; })[0] || SG_KINDS[SG_KINDS.length - 1]; }
   function sgSeed() {   // 시안 예시 (실제 서버에서는 관리자가 만든 것만)
     if (CLOUD) { S.sgroups = S.sgroups || []; S.lessons = S.lessons || []; S.answers = S.answers || []; return; }
@@ -1508,9 +1508,57 @@
     }
     if (S.me && S.me.sgsV !== 3) { S.me.sgs = ['새신자반', '주일학교', '기획위원회']; S.me.sgsV = 3; save(); }   // 시안: 예시로 세 모임 식구
   }
+  // 중보기도방 (2026-12-19): 관리자가 넣어 주는 소모임과 달리 성도가 스스로 들어가고 나오는 「열린 방」
+  var IR_SEED = [['환우기도방', '아픈 성도님과 가족을 위해 함께 기도해요. 이름과 병명은 본인이나 가족의 허락을 받고 올려 주세요.', ['박하늘', '서지안', '홍새벽', '이다정']],
+    ['선교기도방', '선교사님과 선교지를 위해 함께 기도해요.', ['윤미소', '한지혜']], ['나라기도방', '우리나라와 민족, 다음 세대가 살아갈 나라를 위해 기도해요.', ['정바울', '최선한', '안요셉']],
+    ['다음세대기도방', '교회학교 아이들과 청소년·청년, 우리 자녀를 위해 기도해요.', ['이다정', '고은찬', '길도현', '우채원', '김은혜']]];
+  function irSeed() {
+    if (CLOUD || S.irSeed === 1) return;
+    S.sgroups = S.sgroups || [];
+    IR_SEED.forEach(function (x) { if (!sgOf(x[0])) S.sgroups.push({ id: x[0], name: x[0], kind: 'prayer', open: true, desc: x[1], leader: '', names: x[2].slice() }); });
+    S.posts.unshift({ id: 'ir_demo1', cat: 'group', scope: 'sg', group: '환우기도방', author: '박하늘', text: '(예시) 저희 어머니가 다음 주 화요일에 무릎 수술을 받으세요. 수술이 잘 되고 회복이 빠르도록 기도 부탁드려요. 어머니께 허락 받고 올려요 🙏', at: '어제', count: 4, reacted: false, comments: [] },
+      { id: 'ir_demo2', cat: 'group', scope: 'sg', group: '선교기도방', author: '윤미소', text: '(예시) 필리핀 선교지 성탄 행사가 안전하게 열리도록 기도해 주세요.', at: '2일 전', count: 2, reacted: false, comments: [] });
+    S.irSeed = 1; save();
+  }
+  var IR_ORDER = ['환우기도방', '선교기도방', '나라기도방', '다음세대기도방'];   // 목사님 말씀 순서, 새로 만든 방은 뒤에
+  function openRooms() { sgSeed(); irSeed(); var o = function (g) { var i = IR_ORDER.indexOf(g.name); return i < 0 ? 99 : i; }; return (S.sgroups || []).filter(function (g) { return g.open; }).sort(function (a, b) { return o(a) - o(b); }); }
+  function inRoom(g) { return !!g && (S.me.sgs || []).indexOf(g.name) >= 0; }
+  function joinRoom(name, on) {
+    var g = sgOf(name); if (!g) return;
+    var msg = on ? name + '에 들어왔어요. 함께 기도해요 🙏' : name + '에서 나왔어요';
+    if (CLOUD) { put(YG.sgJoin(name, on), msg); return; }
+    S.me.sgs = (S.me.sgs || []).filter(function (n) { return n !== name; }); if (on) S.me.sgs.push(name);
+    g.names = (g.names || []).filter(function (n) { return n !== S.me.name; }); if (on) g.names.push(S.me.name);
+    save(); toast(msg); route();
+  }
+  // 기도 탭 맨 위: 중보기도방 목록 (들어간 방은 「들어가기 ›」, 아니면 「함께 기도할게요」)
+  function irList() {
+    var L = openRooms(); if (!L.length) return '';
+    return '<div class="card ir-box"><p class="sub" style="margin:0 0 8px;font-size:.88rem">마음 가는 방에 들어가 기도제목을 함께 보고 기도해요. 언제든 나올 수 있어요.</p>' +
+      L.map(function (g) {
+        var on = inRoom(g), n = (g.names || []).length;
+        var np = S.posts.filter(function (p) { return p.scope === 'sg' && p.group === g.name && canSee(p); }).length;
+        return '<div class="ir-row' + (on ? ' on' : '') + '"><a class="ir-tx" href="#/talk/prayer?ir=' + encodeURIComponent(g.name) + '"><b>' + esc(g.name) + '</b><small>함께 기도하는 분 ' + n + '명' + (on && np ? ' · 기도제목 ' + np + '개' : '') + '</small></a>' +
+          (on ? '<a class="btn small" href="#/talk/prayer?ir=' + encodeURIComponent(g.name) + '">들어가기 ›</a>' : '<button class="btn small ghost" type="button" data-irjoin="' + esc(g.name) + '">＋ 함께 기도할게요</button>') + '</div>';
+      }).join('') + '</div>';
+  }
+  function irRoom(name) {
+    var g = sgOf(name);
+    if (!g || !g.open) return '<p class="empty">기도방을 찾을 수 없어요.</p>';
+    var on = inRoom(g);
+    if (!on && !isStaffMe()) return '<div class="card" style="text-align:center"><b>' + esc(g.name) + '</b><p class="sub">' + esc(g.desc || '') + '</p><button class="btn" data-irjoin="' + esc(g.name) + '">＋ 함께 기도할게요</button></div>';
+    var posts = S.posts.filter(function (p) { return p.scope === 'sg' && p.group === g.name && canSee(p); });
+    return '<a class="btn small ghost" href="#/talk/prayer?s=ir" style="align-self:flex-start">‹ 중보기도방 목록</a>' +
+      '<div class="card group-card sg-card"><div class="sub" style="color:#cfe3d6">🤲 중보기도방</div><div class="big">' + esc(g.name) + '</div>' +
+        '<div style="font-size:.9rem;opacity:.85">함께 기도하는 분 ' + (g.names || []).length + '명 · 이 방에 들어온 분만 볼 수 있어요</div>' +
+        (g.desc ? '<p style="margin-top:8px;font-size:.92rem;opacity:.95">' + esc(g.desc) + '</p>' : '') + '</div>' +
+      '<div class="sec-title"><b>🙏 기도제목</b><a href="#/write?to=sg&sg=' + encodeURIComponent(g.name) + '">기도제목 올리기 ✎</a></div>' +
+      (posts.map(function (p) { return postCard(p, true); }).join('') || '<p class="empty">아직 올라온 기도제목이 없어요. 첫 기도제목을 올려 보세요.</p>') +
+      (on ? '<button class="btn small ghost" type="button" data-irleave="' + esc(g.name) + '" style="align-self:center;margin-top:6px">이 방에서 나오기</button>' : '<p class="sub" style="text-align:center">목사님·관리자에게는 모든 기도방이 보여요.</p>');
+  }
   function mySgs() {   // 내가 들어갈 수 있는 소모임 (목사님·관리자는 전부)
     sgSeed();
-    return (S.sgroups || []).filter(function (g) { return isStaffMe() || (S.me.sgs || []).indexOf(g.name) >= 0; });
+    return (S.sgroups || []).filter(function (g) { return !g.open && (isStaffMe() || (S.me.sgs || []).indexOf(g.name) >= 0); });
   }
   function sgOf(name) { return (S.sgroups || []).filter(function (g) { return g.name === name; })[0] || null; }
   function sgLeadMe(g) { return !!g && (isStaffMe() || (CLOUD ? g.leaderUid === S.me.uid : g.leader === S.me.name)); }
@@ -1660,6 +1708,7 @@
     return (S.sgroups || []).map(function (g, gi) {
       var K = sgKind(g.kind), names = g.names || [];
       return '<details class="card sg-adm"><summary><b>' + K[1] + ' ' + esc(g.name) + '</b><span class="sub"> · ' + K[2] + ' · 식구 ' + names.length + '명' + (g.leader ? ' · 담당 ' + esc(g.leader) : '') + '</span></summary>' +
+        '<label class="check" style="margin-top:10px"><input type="checkbox" data-sgopen="' + gi + '"' + (g.open ? ' checked' : '') + '>열린 방 (성도가 스스로 들어오고 나가요 · 중보기도방)</label>' +
         '<label class="field" style="margin-top:10px"><span>소개</span><input data-sgdesc="' + gi + '" maxlength="80" value="' + esc(g.desc || '') + '"></label>' +
         '<label class="field"><span>담당자 (교육 영상을 올리고 답변을 봐요)</span><select data-sglead="' + gi + '"><option value="">정하지 않음</option>' + people.map(function (p) { return '<option value="' + esc(p.id || p.name) + '"' + (p.name === g.leader ? ' selected' : '') + '>' + esc(p.name) + (p.group ? ' · ' + esc(p.group) : '') + '</option>'; }).join('') + '</select></label>' +
         '<div class="sub" style="font-weight:700;margin:8px 0 4px">식구 고르기</div><div class="sg-pick">' + people.map(function (p) { var on = names.indexOf(p.name) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-sgmem="' + gi + '" value="' + esc(p.id || p.name) + '"' + (on ? ' checked' : '') + '>' + esc(p.name) + '</label>'; }).join('') + '</div>' +
@@ -1668,7 +1717,7 @@
       '<form class="card" id="sgForm" style="display:flex;flex-direction:column;gap:10px"><b>＋ 새 소모임 만들기</b>' +
         '<label class="field"><span>이름</span><input name="n" required maxlength="20" placeholder="예: 새신자반, 목자학교, 2여선교회"></label>' +
         '<label class="field"><span>종류</span><select name="k">' + SG_KINDS.map(function (k) { return '<option value="' + k[0] + '">' + k[1] + ' ' + k[2] + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field"><span>소개 (선택)</span><input name="d" maxlength="80"></label><button class="btn">만들기</button></form>' +
+        '<label class="field"><span>소개 (선택)</span><input name="d" maxlength="80"></label><label class="check"><input type="checkbox" name="o">열린 방 (성도가 스스로 들어오고 나가요 · 중보기도방)</label><button class="btn">만들기</button></form>' +
       '<p class="sub">한 사람이 여러 소모임에 들 수 있어요. 소모임 식구는 나눔 › 목장방 맨 위 칩에서 들어가요.</p>';
   }
   function bindSgAdmin() {
@@ -1677,11 +1726,12 @@
       e.preventDefault();
       var n = f.n.value.trim(); if (!n) return;
       if (sgOf(n)) { toast('이미 있는 이름이에요'); return; }
-      var g = { id: n, name: n, kind: f.k.value, desc: f.d.value.trim(), leader: '', names: [] };
+      var g = { id: n, name: n, kind: f.k.value, open: f.o.checked, desc: f.d.value.trim(), leader: '', names: [] };
       if (CLOUD) { put(YG.addSgroup(g), n + '을 만들었어요'); return; }
       S.sgroups.push(g); save(); toast(n + '을 만들었어요'); route();
     };
     function personOf(v) { return (S.people || []).filter(function (p) { return (p.id || p.name) === v; })[0]; }
+    document.querySelectorAll('[data-sgopen]').forEach(function (c) { c.onchange = function () { var g = S.sgroups[c.dataset.sgopen]; if (CLOUD) { put(YG.updSgroup(g, { open: c.checked }), c.checked ? '열린 방으로 바꿨어요' : '닫힌 방으로 바꿨어요'); return; } g.open = c.checked; save(); toast('바꿨어요'); }; });
     document.querySelectorAll('[data-sgdesc]').forEach(function (i) { i.onchange = function () { var g = S.sgroups[i.dataset.sgdesc]; if (CLOUD) { put(YG.updSgroup(g, { desc: i.value.trim() }), '소개를 바꿨어요'); return; } g.desc = i.value.trim(); save(); toast('소개를 바꿨어요'); }; });
     document.querySelectorAll('[data-sglead]').forEach(function (s) {
       s.onchange = function () {
@@ -1709,6 +1759,8 @@
     });
   }
   function bindTalk() {
+    document.querySelectorAll('[data-irjoin]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); joinRoom(b.dataset.irjoin, true); }; });
+    document.querySelectorAll('[data-irleave]').forEach(function (b) { b.onclick = function () { if (confirm('「' + b.dataset.irleave + '」에서 나올까요? 언제든 다시 들어올 수 있어요.')) joinRoom(b.dataset.irleave, false); }; });
     var tp = document.getElementById('tdPlayer');   // 성경통독 영상: 누르면 그 자리에서 재생
     if (tp) {
       var play = function (id) { tp.outerHTML = '<div class="player" id="tdPlayer"><iframe src="https://www.youtube.com/embed/' + id + '?rel=0&playsinline=1&autoplay=1" title="성경통독" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>'; tp = document.getElementById('tdPlayer'); };
@@ -1776,6 +1828,7 @@
         '<label class="ph-photo" id="wrPhotoL"><input type="file" accept="image/*" id="wrFile" hidden><span id="wrPrev">📷 사진 함께 올리기 (선택)</span></label></div>' +
       '<div class="wr-step"><i>3</i>누구에게 보일까요?</div>' +
       '<div class="card wr-scope"><div class="chips" id="scopePick" style="margin:0;flex-wrap:wrap;overflow:visible"></div><div class="ph-help" id="wrScopeHelp" style="margin-top:8px"></div></div>' +
+      (/환우/.test(sgTo) ? '<label class="check card" style="margin:0 0 10px"><input type="checkbox" id="wrOk">아픈 분(또는 가족)께 기도 부탁을 올려도 된다는 허락을 받았어요 (필수)</label>' : '') +
       '<button class="btn" id="postBtn2" disabled style="width:100%">올리기</button>' +
       '<div class="card green sub" style="color:#55705f;margin-top:12px">💡 다른 사람의 이름이나 사정은 허락을 받고 적어 주세요.</div></div>';
   }
@@ -1817,6 +1870,7 @@
     function send() {
       var k = kind(), scope = $('#scopePick .on').dataset.v, v = t.value.trim(), day = dayKey(new Date()), img = (k === 'pray' || k === 'qt' || sgTo) ? (shot || '') : '';
       if (!v && !((k === 'qt' || sgTo) && shot)) return;
+      if ($('#wrOk') && !$('#wrOk').checked) { toast('허락을 받았는지 체크해 주세요.'); return; }
       if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 정해 주세요.'); return; }
       var lock = function () { $('#postBtn').disabled = $('#postBtn2').disabled = true; };
       var fail = function (e) { console.warn(e); $('#postBtn').disabled = $('#postBtn2').disabled = false; toast('올리지 못했어요. 인터넷 연결을 확인해 주세요.'); };
@@ -1844,7 +1898,7 @@
         S.posts.unshift({ id: 'p' + Date.now(), cat: 'qt', scope: scope, author: S.me.name, text: v, img: img, qday: day, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
         save(); return done(shared, qurl);
       }
-      var gurl = scope === 'group' ? '#/talk/group' : scope === 'sg' ? '#/talk/group?sg=' + encodeURIComponent(sgTo) : '#/talk/church';
+      var gurl = scope === 'group' ? '#/talk/group' : scope === 'sg' ? ((sgOf(sgTo) || {}).open ? '#/talk/prayer?ir=' : '#/talk/group?sg=') + encodeURIComponent(sgTo) : '#/talk/church';
       if (CLOUD) { lock(); return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v, img: img }).then(function () { done(shared, gurl); }, fail); }
       S.posts.unshift({ id: 'p' + Date.now(), cat: 'group', scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgTo : undefined, author: S.me.name, text: v, img: img, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
       save(); done(shared, gurl);
@@ -2148,6 +2202,13 @@
   }
   function prayerRoom(q) {
     q = q || {};
+    var irOn = q.s === 'ir' || q.ir != null, irN = openRooms().filter(inRoom).length;
+    var pseg = '<div class="seg qt-seg"><a href="#/talk/prayer"' + (irOn ? '' : ' class="on"') + '>🙏 기도</a><a href="#/talk/prayer?s=ir"' + (irOn ? ' class="on"' : '') + '>🤲 중보기도방' + (irN ? ' <small>' + irN + '</small>' : '') + '</a></div>';
+    if (q.ir != null) return pseg + irRoom(q.ir);
+    if (irOn) return pseg + irList();
+    return pseg + prayerMain(q);
+  }
+  function prayerMain(q) {
     prayerSeed(); prayerSeed2(); prayerSeed3(); prayerSeed4();
     var isPastor = CLOUD ? S.me.role === 'pastor' : S.adminRole === 'pastor' && S.admin;
     var server = S.posts.filter(function (p) { return p.cat === 'pray' && p.head && !p.hidden && canSee(p); });
@@ -2979,7 +3040,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219f <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219g <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
