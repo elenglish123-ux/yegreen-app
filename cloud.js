@@ -179,6 +179,11 @@
         inc: function (n) { return { __op: 'inc', v: n }; },
         delField: function () { return { __op: 'del' }; },
         authError: function (e) { return e && (e.code || e.message); },
+        // 교회 목장 명단으로 추천 목장 (2026-12-19): 서버가 가입 대기자 번호를 알아볼 수 없는 글자로 바꿔 명단과 맞춰 봄. 목사님·간사님만
+        // 앱 사용 현황 (2026-12-19): 하루 한 번 「오늘 열었음」만 남기고, 목사님·간사님은 숫자만 받음
+        visit: function () { cl.rpc('yg_visit').then(function () {}, function () {}); },
+        usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
+        hint: function (cb) { cl.rpc('yg_group_hint').then(function (r) { cb(r.error ? {} : (r.data || {})); }, function () { cb({}); }); },
         // 우리 목장 식구: 이름·역할·목장만 (가입 메모·신청 시각은 서버가 주지 않음, 2026-12-17). 서버에 함수가 아직 없으면 예전 방식으로
         people: function (g, cb, err) {
           return listen('members', { run: function () {
@@ -333,6 +338,7 @@
     };
   }
 
+  var hintKey = '';
   function rebuild() {
     if (!S) return;
     if (uid && member === null) { S.cloudReady = false; render(); return; }   // 내 교인 정보를 아직 받는 중
@@ -341,6 +347,7 @@
       S.admin = false;
     } else {
       S.me = { uid: uid, name: member.name, group: member.group || '', qt: !!member.qt, sgs: (member.sgs || []).slice(), approved: member.status === 'approved', status: member.status, role: member.role || 'member' };
+      if (S.me.approved && A.visit) { var vd = new Date(), vk = uid + '|' + vd.getFullYear() + '-' + (vd.getMonth() + 1) + '-' + vd.getDate(); try { if (localStorage.getItem('yg-visit') !== vk) { localStorage.setItem('yg-visit', vk); A.visit(); } } catch (e) {} }
       S.admin = isLeader();
       S.adminRole = S.admin ? member.role : 'member';
     }
@@ -370,7 +377,10 @@
     var ms = cache.members || cache.groupMembers || [];
     var ph = {}; (cache.phones || []).forEach(function (p) { var d = String(p.phone || '').replace(/\D/g, ''); ph[p.id] = d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d; });
     S.people = ms.filter(function (m) { return m.status === 'approved'; }).map(function (m) { return { id: m.id, name: m.name, role: m.role, group: m.group || '', qt: !!m.qt, sgs: m.sgs || [], phone: ph[m.id] || '' }; });
-    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: m.wantGroup || '', at: rel(m.ts), memo: m.memo || '', phone: ph[m.id] || '' }; });
+    var hint = cache.hint || {}, hg = function (h) { return h ? (typeof h === 'string' ? h : h.g || '') : ''; };
+    S.pending = ms.filter(function (m) { return m.status === 'pending'; }).sort(byTs).map(function (m) { return { id: m.id, name: m.name, group: hg(hint[m.id]) || m.wantGroup || '', hinted: hint[m.id] ? (hint[m.id].by === 'name' ? 'name' : 'phone') : '', at: rel(m.ts), memo: m.memo || '', phone: ph[m.id] || '' }; });
+    var hk = isStaff() && A.hint ? S.pending.map(function (a) { return a.id + (ph[a.id] ? '+' : ''); }).join(',') : '';
+    if (hk && hk !== hintKey) { hintKey = hk; A.hint(function (h) { cache.hint = h; rebuild(); }); }
     S.groups = (cache.groups || []).map(function (g) {
       return { id: g.id, name: g.name || g.id, leader: g.leader || '', count: S.people.filter(function (p) { return p.group === (g.name || g.id); }).length };
     }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -495,6 +505,7 @@
   YG.restore = function (p) { return need() || A.update('posts', p.id, { hidden: false }); };
   YG.rsvp = function (going) { var o = {}; o['rsvp.' + uid] = going == null ? A.delField() : going; return need() || A.update('groups', member.group, o); };
   YG.setMeeting = function (text) { return need() || A.update('groups', member.group, { meeting: text, rsvp: {} }); };
+  YG.usage = function (cb) { if (A && A.usage) A.usage(cb); else cb(null); };
   YG.read = function (date, on) { return need() || A.set('reads', date, { n: A.inc(on ? 1 : -1) }, true); };
   YG.newcomer = function (d) { d.ts = now(); d.by = uid; return need() || A.add('newcomers', d); };
 

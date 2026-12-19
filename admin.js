@@ -91,6 +91,29 @@
   }
 
   // ---------- 화면 ----------
+  // 📱 앱 사용 현황 (나연 2026-12-19): 숫자만. 누가 열었는지는 서버도 화면도 보여 주지 않음
+  var usageAt = 0;
+  function usageCard() {
+    if (!CLOUD || !YG.usage) return '';
+    if (Date.now() - usageAt > 60000) { usageAt = Date.now(); YG.usage(function (u) { S.usage = u || S.usage; if (!location.hash.replace(/^#\/?/, '')) route(); }); }
+    var u = S.usage;
+    if (!u || u.members == null) return '<div class="card" style="margin-top:16px"><h2>📱 앱 사용 현황</h2><p style="color:var(--muted)">불러오는 중…</p></div>';
+    var pct = function (n) { return u.members ? Math.round(n / u.members * 100) + '%' : '—'; };
+    var days = u.days || [], max = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1])), W = ['일', '월', '화', '수', '목', '금', '토'];
+    var bars = days.map(function (d, i) {
+      var dt = new Date(d.d + 'T00:00:00'), last = i === days.length - 1;
+      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><b style="font-size:13px">' + d.n + '</b><i style="display:block;width:70%;max-width:34px;height:' + Math.max(4, Math.round(d.n / max * 70)) + 'px;border-radius:6px 6px 2px 2px;background:' + (last ? 'var(--green,#2f6b4f)' : '#cfe3d6') + '"></i><span style="font-size:12px;color:var(--muted)">' + (last ? '오늘' : (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + W[dt.getDay()]) + '</span></div>';
+    }).join('');
+    return '<div class="card" style="margin-top:16px"><h2>📱 앱 사용 현황<span style="margin-left:auto;font-size:13px;font-weight:400;color:var(--muted)">1분마다 새로 세요</span></h2>' +
+      '<div class="grid g4">' +
+        '<div class="stat"><div class="k">가입한 교인</div><div class="v">' + u.members + '명</div><div class="s">승인 기다리는 분 ' + u.pending + '명</div></div>' +
+        '<div class="stat"><div class="k">휴대폰 알림 켠 교인</div><div class="v">' + u.push + '명</div><div class="s">가입 교인의 ' + pct(u.push) + '</div></div>' +
+        '<div class="stat"><div class="k">최근 7일 앱을 연 교인</div><div class="v">' + u.week + '명</div><div class="s">가입 교인의 ' + pct(u.week) + '</div></div>' +
+        '<div class="stat"><div class="k">최근 7일 새 나눔 글</div><div class="v">' + u.posts7 + '개</div><div class="s">은혜·기도·목장 글 모두</div></div>' +
+      '</div>' +
+      '<div style="margin-top:14px;font-size:14px;font-weight:600">날짜별 앱을 연 교인 수</div><div style="display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:6px">' + bars + '</div>' +
+      '<p style="color:var(--muted);font-size:13px;margin:10px 0 0">🔒 누가 열었는지는 저장하지 않고 하루에 몇 명인지만 세요. 「앱을 연 교인」은 이 기능이 올라간 날부터 세기 시작해요.</p></div>';
+  }
   function dashboard() {
     var b = BULLETINS[0], t = dayKey(new Date());
     var feed = [].concat(
@@ -105,6 +128,7 @@
         '<a class="card stat" href="#/reading"><div class="k">오늘 성경읽기</div><div class="v">' + readCount(t) + '명</div><div class="s">' + (CLOUD ? '「다 읽었어요」 누른 수' : '시안 숫자') + '</div></a>' +
         '<a class="card stat" href="#/people"><div class="k">등록 교인</div><div class="v">' + S.people.length + '</div><div class="s">목장 ' + S.groups.length + '개</div></a>' +
       '</div>' +
+      usageCard() +
       '<div class="grid g2" style="margin-top:16px">' +
         '<div class="card"><h2>📋 할 일 · 최근 활동</h2><div class="feed">' + (feed.map(function (f) { return '<div><span>' + f[0] + '</span><span>' + esc(f[1]) + '</span><small>' + esc(f[2]) + '</small></div>'; }).join('') || '<p class="empty">새 소식이 없어요.</p>') + '</div></div>' +
         '<div class="grid">' +
@@ -118,7 +142,7 @@
     var groups = [''].concat(S.groups.map(function (g) { return g.name; }));
     return '<div class="card"><h2>가입 신청 ' + S.pending.length + '건' + (S.pending.length > 1 ? '<button class="btn sm" data-okall style="margin-left:auto">✅ ' + S.pending.length + '명 모두 승인</button>' : '') + '</h2>' + (S.pending.length > 1 ? '<p style="color:var(--muted);font-size:13.5px;margin:0 0 8px">모르는 이름이 있으면 먼저 「교인 아님」으로 빼고 눌러 주세요. 누르면 이름을 한 번 더 보여 드려요.</p>' : '') + (S.pending.length ? '<table><tr><th>이름</th><th>신청일</th><th>' + (CLOUD ? '가입 번호' : '') + '</th><th>메모</th><th>목장 배정</th><th></th></tr>' + S.pending.map(function (a) {
         return '<tr><td>' + av(a.name) + '<b>' + esc(a.name) + '</b></td><td>' + esc(a.at) + '</td><td>' + esc(a.phone || '') + '</td><td style="color:var(--muted)">' + esc(a.memo) + '</td>' +
-          '<td><select class="inline" data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select></td>' +
+          '<td><select class="inline" data-pg="' + a.id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (g === a.group ? ' selected' : '') + '>' + (g || '나중에 정하기') + '</option>'; }).join('') + '</select>' + (a.hinted === 'name' ? '<div style="font-size:12px;color:#b26b00">📋 이름으로 찾은 목장 · 확인해 주세요</div>' : a.hinted ? '<div style="font-size:12px;color:var(--green-d,#2f6b4f)">📋 교회 명단의 목장</div>' : '') + '</td>' +
           '<td><div class="actions"><button class="btn ghost sm" data-deny="' + a.id + '">교인 아님</button><button class="btn sm" data-ok="' + a.id + '">승인</button></div></td></tr>';
       }).join('') + '</table>' : '<p class="empty">기다리는 가입 신청이 없어요.</p>') + '</div>' +
       '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">승인하면 신청한 분 휴대폰에 「앱이 열렸어요」 알림이 가요. 승인 담당: 교역자(목사님 결정).</p>';
