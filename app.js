@@ -216,6 +216,7 @@
   function askPermission() {
     if (isIOS() && !isStandalone()) { toast('아이폰은 사파리 공유 버튼 → 「홈 화면에 추가」로 앱을 깐 뒤, 홈 화면 앱에서 켤 수 있어요.'); return; }
     if (!('Notification' in window) || !window.isSecureContext) { toast('이 화면에서는 휴대폰 알림을 켤 수 없어요. 앱 주소가 생기면 켤 수 있어요.'); return; }
+    if (Notification.permission === 'denied') { toast('휴대폰에서 알림을 차단해 두셨어요. 알림 탭의 안내대로 설정에서 켜 주세요.'); if (!/^#\/alerts/.test(location.hash)) location.hash = '#/alerts'; return; }
     Notification.requestPermission().then(function (r) {
       toast(r === 'granted' ? '휴대폰 알림을 켰어요.' : '휴대폰 알림이 꺼져 있어요. 앱 안 알림함으로는 받을 수 있어요.');
       if (r === 'granted') { pushDone = false; pushSubscribe(); }
@@ -1284,21 +1285,21 @@
     var form = function () {
       var old = {}; (mine && mine.items || []).forEach(function (x) { old[x.n] = x.t; });
       return '<form id="gpForm" data-lead="' + esc(leader || '') + '" data-week="' + target + '" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">' +
-        '<div class="sub" style="font-size:.8rem">' + gpRange(target) + ' 주 · 식구마다 한 줄씩 적어 주세요 (빈칸은 빼고 올라가요)</div>' +
+        '<div class="sub" style="font-size:.8rem">' + gpRange(target) + ' 주 · 목원마다 한 줄씩 적어 주세요 (빈칸은 빼고 저장돼요)</div>' +
         names.map(function (n, i) { return '<label class="gp-row"><span>' + esc(n) + (leader && n === leader ? '<em class="gp-lead">목자</em>' : '') + '</span><input name="m' + i + '" data-n="' + esc(n) + '" maxlength="150" value="' + esc(old[n] || '') + '" placeholder="기도제목"></label>'; }).join('') +
         '<label class="gp-row"><span>🏡 함께</span><input name="common" maxlength="200" value="' + esc(mine && mine.common || '') + '" placeholder="목장 공동 기도제목 (선택)"></label>' +
         '<label class="ph-photo"><input type="file" accept="image/*" id="gpFile" hidden><span id="gpPrev">📷 손으로 쓴 기도제목 사진으로 올리기 (선택)</span></label>' +
-        '<button class="btn">🙏 목사님께 기도제목 올리기</button>' +
+        '<button class="btn">🙏 기도제목 저장하기</button>' +
         (!CLOUD ? '<p class="sub" style="font-size:.74rem;margin:0">(시안) 실제 앱에서는 목자님만 이 칸이 보여요.</p>' : '') + '</form>';
     };
     var body;
     if (cur && !editing) {
-      body = '<div class="gp-done">✓ ' + esc(cur.lead || cur.author || '목자') + ' 목자님이 올렸어요 · 목사님께 전달됐어요</div>' + gpList(cur) +
+      body = '<div class="gp-done">✓ ' + esc(cur.lead || cur.author || '목자') + ' 목자님이 올렸어요</div>' + gpList(cur) +
         (lead ? '<a class="btn small ghost" href="#/talk/group?gp=edit" style="margin-top:8px">고쳐 쓰기</a>' : '');
     } else if (lead) {
-      body = (cur ? '' : '<p class="sub" style="margin:0">목장 모임 때 이 칸을 열고 식구들 기도제목을 적어 올려 주세요. 목사님이 모든 목장의 기도제목을 보고 함께 기도하세요.</p>') + form();
+      body = (cur ? '' : '<p class="sub" style="margin:0">목장 모임 때 이 칸을 열고 목원들 기도제목을 적어 주세요. 목원들이 목장방에서 함께 보며 서로를 위해 기도해요.</p>') + form();
     } else {
-      body = '<p class="sub" style="margin:0">목자님이 목장 모임 때 우리 목장 기도제목을 올려요. 올라오면 여기에서 함께 볼 수 있어요.</p>';
+      body = '<p class="sub" style="margin:0">목자님이 목장 모임 때 우리 목장 기도제목을 적어요. 올라오면 여기에서 함께 보며 서로를 위해 기도해요.</p>';
     }
     var remind = lead && !last && !editing ? '<a class="card gp-remind" href="#/talk/group?gpw=' + prev + '">⏰ <b>지난주(' + gpRange(prev) + ') 기도제목이 아직 없어요</b><span>지금 올리기 ›</span></a>' : '';
     var past = S.posts.filter(function (p) { return p.cat === 'gpray' && p.group === group && p.week !== wk && !p.hidden; }).sort(function (a, b) { return a.week < b.week ? 1 : -1; });
@@ -1322,11 +1323,11 @@
       var text = items.map(function (x) { return x.n + ': ' + x.t; }).concat(common ? ['함께: ' + common] : []).join('\n').slice(0, 3000) || '목장 기도제목 사진';
       var doc = { cat: 'gpray', scope: 'group', week: wk, lead: f.dataset.lead || '', items: items, common: common, img: shot || (old && old.img) || '', text: text };
       var back = function () { if (location.hash === '#/talk/group') route(); else location.hash = '#/talk/group'; };
-      var done = function () { toast('목사님께 기도제목을 올렸어요 🙏'); back(); };
+      var done = function () { toast('목장 기도제목을 저장했어요 🙏'); back(); };
       if (CLOUD) {
         f.querySelector('.btn').disabled = true;
         var job = old && old.mine ? YG.removePost(old).then(function () { return YG.addPost(doc); }) : YG.addPost(doc);
-        put(job, '목사님께 기도제목을 올렸어요 🙏'); back(); return;
+        put(job, '목장 기도제목을 저장했어요 🙏'); back(); return;
       }
       if (old) S.posts = S.posts.filter(function (x) { return x !== old; });
       doc.id = 'p' + Date.now(); doc.group = group; doc.author = S.me.name; doc.at = '방금'; doc.mine = true; doc.count = 0; doc.reacted = false; doc.comments = [];
@@ -1365,7 +1366,7 @@
         var wk = b.dataset.gpnudge;
         var groups = CLOUD ? (S.groups || []).map(function (g) { return g.name; }) : DEMO_GROUPS.map(function (g) { return g.name; });
         var miss = groups.filter(function (n) { return !gpOf(n, wk); });
-        var msg = { kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '목자님, ' + gpRange(wk) + ' 목장 기도제목이 아직 없어요. 목사님이 함께 기도하고 싶어 하세요. 눌러서 바로 올릴 수 있어요.', url: '#/talk/group?gpw=' + wk };
+        var msg = { kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '목자님, ' + gpRange(wk) + ' 목장 기도제목이 아직 없어요. 목원들이 함께 기도할 수 있게 눌러서 적어 주세요.', url: '#/talk/group?gpw=' + wk };
         if (CLOUD) { put(Promise.all(miss.map(function (n) { return YG.notice(msg, 'leader:' + n); })), miss.length + '개 목장 목자님께만 알림을 보냈어요'); return; }   // 목자님만 받음
         toast(miss.length + '개 목장 목자님께 알림을 보냈어요 (시안)');
       };
@@ -2954,14 +2955,24 @@
       };
       var x = f.querySelector('[data-aldel]'); if (x) x.onclick = function () { S.alarms = S.alarms.filter(function (y) { return y.id !== a.id; }); save(); close(); route(); toast('알람을 지웠어요'); };
   }
+  // 알림을 「차단」했을 때 다시 켜는 길 (휴대폰이 다시 묻지 않으므로 설정에서 켜야 함)
+  function deniedCard() {
+    var steps = isIOS() ? ['아이폰 <b>설정</b> 앱을 열어요', '<b>알림</b>을 눌러요', '목록에서 <b>예그린</b>을 찾아 눌러요', '<b>알림 허용</b>을 켜요']
+      : isStandalone() ? ['홈 화면의 <b>예그린 아이콘을 길게</b> 눌러요', '<b>앱 정보</b>(ⓘ)를 눌러요', '<b>알림</b>을 눌러요', '<b>알림 허용</b>을 켜요']
+      : ['주소창 왼쪽 <b>자물쇠·조절 표시</b>를 눌러요', '<b>권한</b> 또는 <b>사이트 설정</b>을 눌러요', '<b>알림</b>을 눌러 <b>허용</b>으로 바꿔요'];
+    return '<div class="card" style="background:#fbf6ea"><b>🔕 휴대폰 알림이 차단되어 있어요</b><div class="sub" style="margin:4px 0 8px">알림 창에서 「차단」을 누르셨나 봐요. 괜찮아요, 아래처럼 하면 다시 켤 수 있어요.</div>' +
+      '<ol style="margin:0;padding-left:22px;line-height:1.75">' + steps.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
+      '<div class="sub" style="margin-top:8px">다 켠 뒤 예그린 앱을 닫았다가 다시 열어 주세요. 그동안 소식은 아래 알림함에 모여요.</div></div>';
+  }
   // 알림함·설정
   function alerts() {
     renderTop({ back: '뒤로', white: true });
     var perm = 'Notification' in window ? Notification.permission : 'unsupported';
     var iosTab = isIOS() && !isStandalone();
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
+        : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3416,6 +3427,7 @@
       '<div style="display:flex;gap:14px;align-items:center"><img src="icon-192.png" alt="" style="width:58px;height:58px;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.15)"><div><div class="h1">예그린교회 앱에 오신 것을 환영해요</div><div class="sub">' + SENTENCE + '</div></div></div>' +
       '<div class="card green" style="display:flex;gap:12px;align-items:center"><span style="font-size:1.6rem">🔔</span><div><b>교회 소식 알림을 받을까요?</b><div class="sub" style="color:#55705f">예배 변경, 행사, 새 설교를 알려 드려요. 언제든 끌 수 있어요.</div></div></div>' +
       '<div class="row"><button class="btn ghost" data-close>나중에</button><button class="btn" data-yes>알림 받기</button></div>' +
+      '<div style="text-align:center;font-size:.9rem;color:var(--green-d);margin:-2px 0 4px">「알림 받기」를 누른 뒤 뜨는 창에서<br>꼭 <b style="background:#e7f3ea;padding:1px 6px;border-radius:6px">「허용」</b>을 눌러 주세요 👆</div>' +
       '<button class="sub" data-bigtext style="text-decoration:underline">글씨가 작게 보이세요? <b style="color:var(--green)">큰 글씨로 보기</b></button>';
     function close() { S.firstRun = false; save(); dim.remove(); sh.remove(); }
     dim.onclick = close;
