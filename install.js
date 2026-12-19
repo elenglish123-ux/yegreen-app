@@ -16,16 +16,18 @@
   function kind() { return as || (ios ? (inapp ? (kakao ? 'kakao-ios' : 'inapp-ios') : 'ios') : /Android/.test(ua) ? (inapp ? 'kakao-android' : saved ? 'android' : /SamsungBrowser/.test(ua) ? 'samsung' : 'android-menu') : ''); }
   var SH = '<svg viewBox="0 0 24 24"><path d="M12 15V3.2M8 7l4-4 4 4M8 10.500H5.500v10h13v-10H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var DT = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="4.500" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="12" cy="19.500" r="2.200"/></g></svg>';
+  var HD = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="4.500" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19.500" cy="12" r="2.200"/></g></svg>';
   function li(n, h) { return '<li><i>' + n + '</i><span>' + h + '</span></li>'; }
   var V = {
-    'android': ['버튼 한 번이면 끝나요', '<button class="go" data-go>휴대폰에 담기</button><p class="s">다음 창에서 「설치」를 눌러 주세요</p>'],
-    'android-menu': ['이렇게 담아 주세요', '<ol>' + li(1, '오른쪽 위 <u>' + DT + '</u> 를 눌러요') + li(2, '<b>설치 및 바로가기 만들기</b>를 눌러요<small>「홈 화면에 추가」로 보이면 그것을 눌러요</small>') + li(3, '<b>설치</b>를 눌러요') + '</ol>'],
-    'ios': ['이렇게 담아 주세요', '<ol>' + li(1, '공유 버튼 <u>' + SH + '</u> 을 눌러요<small>안 보이면 주소창의 메뉴 버튼을 먼저 눌러요</small>') + li(2, '<b>홈 화면에 추가</b>를 눌러요') + li(3, '<b>추가</b>를 눌러요') + '</ol>'],
-    'kakao-android': ['크롬에서 열어 주세요', '<a class="go" href="' + chrome() + '">크롬으로 열기</a><p class="s">카카오톡·네이버 앱 안에서는 담을 수 없어요.<br>누르면 크롬이 열려요</p>' + copyBtn()],
+    'android': ['버튼 한 번이면 끝나요', '<button class="go" data-go>설치하기</button><p class="s">다음 창에서 「설치」를 눌러 주세요</p>'],
+    'android-menu': ['이렇게 설치해 주세요', '<ol>' + li(1, '오른쪽 위 <u>' + DT + '</u> 를 눌러요') + li(2, '<b>설치 및 바로가기 만들기</b>를 눌러요<small>「홈 화면에 추가」로 보이면 그것을 눌러요</small>') + li(3, '<b>설치</b>를 눌러요') + '</ol>'],
+    // 아이폰 사파리 새 화면(나연 2026-12-20 확인): ⋯ → 공유 → 아래로 내려 「홈 화면에 추가」
+    'ios': ['이렇게 설치해 주세요', '<ol>' + li(1, '아래쪽 <u>' + HD + '</u> 버튼을 눌러요<small>공유 버튼 <u>' + SH + '</u> 이 바로 보이면 그것을 눌러도 돼요</small>') + li(2, '<b>공유</b> <u>' + SH + '</u> 를 눌러요') + li(3, '아래로 쭉 내려서 <b>홈 화면에 추가</b>를 눌러요') + li(4, '<b>추가</b>를 눌러요') + '</ol>'],
+    'kakao-android': ['크롬에서 열어 주세요', '<a class="go" href="' + chrome() + '">크롬으로 열기</a><p class="s">카카오톡·네이버 앱 안에서는 설치할 수 없어요.<br>누르면 크롬이 열려요</p>' + copyBtn()],
     // 삼성 인터넷: 먼저 크롬으로 바로 넘김(카메라로 찍으면 삼성 인터넷이 열림, 나연 2026-12-20). 크롬이 없어 돌아오면(?ygx=1) 그 자리에서 담기
-    'samsung': ['이렇게 담아 주세요', '<ol>' + li(1, '아래쪽 <b>≡ 메뉴</b>를 눌러요') + li(2, '<b>현재 페이지 추가</b>를 눌러요<small>「홈 화면에 추가」로 보이면 그것을 눌러요</small>') + li(3, '<b>홈 화면</b> → <b>추가</b>를 눌러요') + '</ol>' + (noChrome ? '' : '<a class="cp" style="text-decoration:none" href="' + chrome() + '">크롬으로 열기</a>')],
-    'kakao-ios': ['사파리에서 열어 주세요', '<a class="go" href="' + kakaoOut() + '">사파리로 열기</a><p class="s">카카오톡 안에서는 담을 수 없어요.<br>안 열리면 오른쪽 아래 <b>⋯ → 다른 브라우저로 열기</b></p>' + copyBtn()],
-    'inapp-ios': ['사파리에서 열어 주세요', '<ol>' + li(1, '화면의 공유 또는 메뉴 버튼을 눌러요') + li(2, '<b>Safari로 열기</b> 또는 <b>기본 브라우저로 열기</b>를 눌러요') + '</ol><p class="s">이 앱 안에서는 담을 수 없어요</p>' + copyBtn()]
+    'samsung': ['이렇게 설치해 주세요', '<ol>' + li(1, '아래쪽 <b>≡ 메뉴</b>를 눌러요') + li(2, '<b>현재 페이지 추가</b>를 눌러요<small>「홈 화면에 추가」로 보이면 그것을 눌러요</small>') + li(3, '<b>홈 화면</b> → <b>추가</b>를 눌러요') + '</ol>' + (noChrome ? '' : '<a class="cp" style="text-decoration:none" href="' + chrome() + '">크롬으로 열기</a>')],
+    'kakao-ios': ['사파리에서 열어 주세요', '<a class="go" href="' + kakaoOut() + '">사파리로 열기</a><p class="s">카카오톡 안에서는 설치할 수 없어요.<br>안 열리면 오른쪽 아래 <b>⋯ → 다른 브라우저로 열기</b></p>' + copyBtn()],
+    'inapp-ios': ['사파리에서 열어 주세요', '<ol>' + li(1, '화면의 공유 또는 메뉴 버튼을 눌러요') + li(2, '<b>Safari로 열기</b> 또는 <b>기본 브라우저로 열기</b>를 눌러요') + '</ol><p class="s">이 앱 안에서는 설치할 수 없어요</p>' + copyBtn()]
   };
   // 크롬이 없으면 원래 브라우저로 (S.browser_fallback_url)
   function chrome() { return 'intent://' + URL_APP + '?t=1' + (location.hash || '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://' + URL_APP + '?t=1&ygx=1' + (location.hash || '')) + ';end'; }
@@ -35,7 +37,7 @@
   function draw() {
     var k = kind(), v = V[k]; if (!v) return;
     if (!box) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); box = document.createElement('div'); box.id = 'ygi'; document.body.appendChild(box); }
-    box.innerHTML = '<img class="ap" src="' + (window.YGI_ICON || 'icon-512.png') + '" alt=""><h1>예그린교회 앱<br>' + v[0] + '</h1>' + v[1] + '<button class="no" data-no>담지 않고 볼게요</button>';
+    box.innerHTML = '<img class="ap" src="' + (window.YGI_ICON || 'icon-512.png') + '" alt=""><h1>예그린교회 앱<br>' + v[0] + '</h1>' + v[1] + '<button class="no" data-no>설치하지 않고 볼게요</button>';
     box.querySelector('[data-no]').onclick = function () { box.remove(); box = null; as = 'x'; try { sessionStorage.setItem('ygi-skip', '1'); } catch (e) {} };
     var c = box.querySelector('[data-cp]');
     if (c) c.onclick = function () {

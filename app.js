@@ -214,7 +214,7 @@
     }).catch(function (e) { pushDone = false; pushInfo = '등록하지 못했어요. 잠시 뒤 다시 눌러 주세요'; if (force) toast(pushInfo); console.warn('[알림]', e); });
   }
   function askPermission() {
-    if (isIOS() && !isStandalone()) { toast('아이폰은 사파리 공유 버튼 → 「홈 화면에 추가」로 앱을 깐 뒤, 홈 화면 앱에서 켤 수 있어요.'); return; }
+    if (isIOS() && !isStandalone()) { toast('아이폰은 사파리 ⋯ → 공유 → 아래로 내려 「홈 화면에 추가」로 앱을 깐 뒤, 홈 화면 앱에서 켤 수 있어요.'); return; }
     if (!('Notification' in window) || !window.isSecureContext) { toast('이 화면에서는 휴대폰 알림을 켤 수 없어요. 앱 주소가 생기면 켤 수 있어요.'); return; }
     if (Notification.permission === 'denied') { toast('휴대폰에서 알림을 차단해 두셨어요. 알림 탭의 안내대로 설정에서 켜 주세요.'); if (!/^#\/alerts/.test(location.hash)) location.hash = '#/alerts'; return; }
     Notification.requestPermission().then(function (r) {
@@ -3037,10 +3037,10 @@
     renderTop({ back: '뒤로', white: true });
     var perm = 'Notification' in window ? Notification.permission : 'unsupported';
     var iosTab = isIOS() && !isStandalone();
-    var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
+    var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1220a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1220b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
