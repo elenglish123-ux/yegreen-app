@@ -6,11 +6,9 @@
   var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   var menu = false, as = (location.search.match(/[?&]as=([a-z-]+)/) || [])[1], saved = null, box = null;
   if (standalone && !as) return;
-  // 시험 중 (2026-12-20): 시험용 큐알(?t=1)로 들어온 경우에만 켬. 확인 끝나면 이 줄을 뺌
-  if (!/[?&]t=1/.test(location.search) && !as) return;
   try { if (!as && sessionStorage.getItem('ygi-skip')) return; } catch (e) {}
   var noChrome = /[?&]ygx=1/.test(location.search);
-  var HERE = 'https://' + URL_APP + '?t=1' + (location.hash || '');
+  var HERE = 'https://' + URL_APP + (location.hash || '');
   var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var kakao = /KAKAOTALK/i.test(ua), inapp = kakao || /NAVER\(|Instagram|FBAN|FBAV|Line\/|DaumApps|BAND\/|GSA\/|; wv\)/i.test(ua);
   function kind() { return as || (ios ? (inapp ? (kakao ? 'kakao-ios' : 'inapp-ios') : 'ios') : /Android/.test(ua) ? (inapp ? 'kakao-android' : /SamsungBrowser/.test(ua) ? 'samsung' : menu ? 'android-menu' : 'android') : ''); }
@@ -30,7 +28,7 @@
     'inapp-ios': ['사파리에서 열어 주세요', '<ol>' + li(1, '화면의 공유 또는 메뉴 버튼을 눌러요') + li(2, '<b>Safari로 열기</b> 또는 <b>기본 브라우저로 열기</b>를 눌러요') + '</ol><p class="s">이 앱 안에서는 설치할 수 없어요</p>' + copyBtn()]
   };
   // 크롬이 없으면 원래 브라우저로 (S.browser_fallback_url)
-  function chrome() { return 'intent://' + URL_APP + '?t=1' + (location.hash || '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://' + URL_APP + '?t=1&ygx=1' + (location.hash || '')) + ';end'; }
+  function chrome() { return 'intent://' + URL_APP + (location.hash || '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://' + URL_APP + '?ygx=1' + (location.hash || '')) + ';end'; }
   function kakaoOut() { return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(HERE); }
   function copyBtn() { return '<button class="cp" data-cp>주소 복사하기</button>'; }
   var CSS = '#ygi{position:fixed;inset:0;z-index:9999;background:#f5f3ee;color:#17362a;display:flex;flex-direction:column;justify-content:center;padding:28px 22px;text-align:center;overflow:auto;word-break:keep-all;font-family:inherit}#ygi .ap{width:104px;height:104px;border-radius:25px;margin:0 auto 14px;box-shadow:0 6px 20px rgba(31,77,58,.16);background:#fff}#ygi h1{font-size:30px;line-height:1.3;font-weight:800;margin:0;color:#1f4d3a}#ygi .s{font-size:18px;color:#55705f;margin:12px 0 0}#ygi .go{display:block;width:100%;box-sizing:border-box;border:0;border-radius:18px;background:#1f4d3a;color:#fff;font-family:inherit;font-weight:800;font-size:27px;line-height:1.1;padding:24px;margin-top:26px;text-decoration:none}#ygi ol{list-style:none;margin:24px 0 0;padding:0;text-align:left}#ygi li{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:16px;margin-top:12px;font-size:21px;line-height:1.45}#ygi li i{flex:none;width:40px;height:40px;border-radius:50%;background:#7ab648;color:#0f3325;font-style:normal;font-weight:800;font-size:22px;line-height:40px;text-align:center}#ygi u{display:inline-block;width:27px;height:27px;border:2px solid;border-radius:9px;padding:3px;vertical-align:middle;box-sizing:content-box}#ygi small{display:block;font-size:16px;color:#55705f}#ygi .cp{display:block;width:100%;box-sizing:border-box;border:2px solid #1f4d3a;border-radius:16px;background:#fff;color:#1f4d3a;font:inherit;font-weight:700;font-size:20px;padding:14px;margin-top:12px}#ygi .no{background:none;border:0;font:inherit;font-size:18px;color:#55705f;text-decoration:underline;padding:18px;margin-top:8px}';
