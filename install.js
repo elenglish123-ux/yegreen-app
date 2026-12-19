@@ -4,7 +4,7 @@
 (function () {
   var URL_APP = 'elenglish123-ux.github.io/yegreen-app/', ua = navigator.userAgent;
   var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  var as = (location.search.match(/[?&]as=([a-z-]+)/) || [])[1], saved = null, box = null;
+  var menu = false, as = (location.search.match(/[?&]as=([a-z-]+)/) || [])[1], saved = null, box = null;
   if (standalone && !as) return;
   // 시험 중 (2026-12-20): 시험용 큐알(?t=1)로 들어온 경우에만 켬. 확인 끝나면 이 줄을 뺌
   if (!/[?&]t=1/.test(location.search) && !as) return;
@@ -13,7 +13,7 @@
   var HERE = 'https://' + URL_APP + '?t=1' + (location.hash || '');
   var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var kakao = /KAKAOTALK/i.test(ua), inapp = kakao || /NAVER\(|Instagram|FBAN|FBAV|Line\/|DaumApps|BAND\/|GSA\/|; wv\)/i.test(ua);
-  function kind() { return as || (ios ? (inapp ? (kakao ? 'kakao-ios' : 'inapp-ios') : 'ios') : /Android/.test(ua) ? (inapp ? 'kakao-android' : saved ? 'android' : /SamsungBrowser/.test(ua) ? 'samsung' : 'android-menu') : ''); }
+  function kind() { return as || (ios ? (inapp ? (kakao ? 'kakao-ios' : 'inapp-ios') : 'ios') : /Android/.test(ua) ? (inapp ? 'kakao-android' : /SamsungBrowser/.test(ua) ? 'samsung' : menu ? 'android-menu' : 'android') : ''); }
   var SH = '<svg viewBox="0 0 24 24"><path d="M12 15V3.2M8 7l4-4 4 4M8 10.500H5.500v10h13v-10H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var DT = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="4.500" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="12" cy="19.500" r="2.200"/></g></svg>';
   var HD = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="4.500" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19.500" cy="12" r="2.200"/></g></svg>';
@@ -46,7 +46,13 @@
       else prompt('이 주소를 길게 눌러 복사해 주세요', HERE);
     };
     var g = box.querySelector('[data-go]');
-    if (g) g.onclick = function () { if (!saved) return; saved.prompt(); saved.userChoice.then(function (r) { saved = null; if (r.outcome === 'accepted') done(); else draw(); }); };
+    if (g) g.onclick = function () {
+      if (!saved) {   // 크롬이 아직 설치 창을 준비 못 했으면 잠깐 기다렸다가, 끝내 없으면 메뉴로 설치하는 순서
+        g.textContent = '잠시만요…'; g.disabled = true;
+        var n = 0, w = setInterval(function () { if (saved) { clearInterval(w); g.disabled = false; g.textContent = '설치하기'; g.onclick(); } else if (++n > 12) { clearInterval(w); menu = true; draw(); } }, 250);
+        return;
+      }
+      saved.prompt(); saved.userChoice.then(function (r) { saved = null; if (r.outcome === 'accepted') done(); else draw(); }); };
   }
   function done() { if (box) box.innerHTML = '<img class="ap" src="' + (window.YGI_ICON || 'icon-512.png') + '" alt=""><h1>다 됐어요!</h1><p class="s" style="font-size:21px">휴대폰 첫 화면이나 앱 목록에서<br><b>예그린교회</b> 아이콘을 눌러 열어 주세요</p>'; }
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); saved = e; if (box) draw(); });
