@@ -594,7 +594,14 @@
     document.body.appendChild(ov);
   }
   function dayName(d) { return d.getDay() ? WEEK[d.getDay()] + '요일' : '주일'; }
-  function rangeLabel(p, text) { return p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(text); }
+  // 「딛,몬」처럼 장 없이 줄임말만 있으면 「디도서·빌레몬서」로 풀어 줌 (나연 2026-12-19)
+  function fullBooks(text) {
+    return String(text || '').split(/[,·\/]/).map(function (t) {
+      t = t.trim(); var p = parseRange(t); if (p) return p.name + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장';
+      var b = BOOKS.filter(function (x) { return x[0] === t || x[1] === t; })[0]; return b ? b[0] : t;
+    }).filter(Boolean).join('·');
+  }
+  function rangeLabel(p, text) { return p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(fullBooks(text)); }
   // 오늘 읽을 곳: 주보 진도(주일부터 7일) → 없으면 오늘 올라온 성경통독 영상
   function todayReading() {
     var now = new Date(), today = dayKey(now);
@@ -2598,7 +2605,7 @@
     if (p && BIBLE_LINKS) for (var c = p.from; c <= p.to && c - p.from < 10; c++) chips += '<a class="chip" href="' + bibleUrl(p.code, c) + '" target="_blank" rel="noopener">' + c + '장</a>';
     var video = r && (r.video || ((MEDIA.reading || []).filter(function (x) { return x.date === today; })[0] || {}).videoId);
     var top = '<div class="card"><div class="sec-title" style="margin:0 0 6px"><b>' + (catchUp ? '📖 이어서 읽을 말씀' : '📖 오늘 읽을 말씀') + '</b><span class="sub">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WEEK[now.getDay()] + '</span></div>' +
-      (r ? '<div class="h1" style="font-size:1.35rem;color:var(--green-d)">' + (p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(r.text)) + '</div><div class="sub" style="margin-bottom:10px">' + r.from + '</div>' +
+      (r ? '<div class="h1" style="font-size:1.35rem;color:var(--green-d)">' + (p ? esc(p.name) + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : esc(fullBooks(r.text))) + '</div><div class="sub" style="margin-bottom:10px">' + r.from + '</div>' +
         (chips ? '<div class="chips" style="margin-bottom:10px">' + chips + '</div>' : '') + strip
         : '<p class="sub" style="margin:2px 0 10px">이번 주 읽기 진도가 아직 없고, 최근 진도도 다 읽으셨어요 👏 오늘 스스로 읽은 말씀이 있다면 아래 버튼으로 기록해 두세요.</p>') +
       '<div class="row">' +
@@ -2624,7 +2631,7 @@
       (wk.current ? '' : '<p class="sub" style="font-size:.8rem;margin-bottom:6px">이번 주 주보 진도가 아직 없어서 가장 최근 진도를 보여 드려요. 밀린 곳을 읽고 체크해 보세요.</p>') +
       wk.days.map(function (x) {
         var on = !!R[x.key], fut = x.key > today;
-        var label = x.p ? esc(x.p.name) + ' ' + x.p.from + (x.p.to > x.p.from ? '-' + x.p.to : '') + '장' : esc(x.text);
+        var label = x.p ? esc(x.p.name) + ' ' + x.p.from + (x.p.to > x.p.from ? '-' + x.p.to : '') + '장' : esc(fullBooks(x.text));
         return '<div class="rd-day' + (x.key === today ? ' today' : '') + (on ? ' done' : '') + '"><span class="rd-d">' + WEEK[x.d.getDay()] + '<small>' + (x.d.getMonth() + 1) + '/' + x.d.getDate() + '</small></span>' +
           (x.p && BIBLE_LINKS ? '<a class="rd-t" href="' + bibleUrl(x.p.code, x.p.from) + '" target="_blank" rel="noopener">' + label + '</a>' : '<span class="rd-t">' + label + '</span>') +
           '<button class="rd-ck' + (on ? ' on' : '') + '" data-readday="' + x.key + '"' + (fut ? ' disabled' : '') + ' aria-label="' + (on ? '읽음 취소' : '읽었어요') + '">' + (on ? '✓' : '') + '</button></div>';
@@ -2972,7 +2979,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 공유 버튼(□↑) → 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219e <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1219f <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
