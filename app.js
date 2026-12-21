@@ -2251,7 +2251,9 @@
           '<div class="sub" style="font-weight:700">어떤 챌린지인가요?</div><div class="chips" id="vkPick" style="margin:0;flex-wrap:wrap;overflow:visible">' +
             CTYPES.map(function (c) { return '<button type="button" class="chip' + (c[0] === ck[0] ? ' on' : '') + '" data-v="' + c[0] + '" data-d="' + c[3] + '" data-m="' + c[4] + '">' + c[2] + ' ' + c[1] + '</button>'; }).join('') + '</div>' +
           '<input name="vn" maxlength="20" placeholder="챌린지 이름 (예: 가족 구원 기도)"' + (ck[0] === 'custom' ? '' : ' hidden') + '>' +
-          '<div class="sub" style="font-weight:700">며칠 동안 할까요?</div><div class="chips" id="vdPick" style="margin:0;flex-wrap:wrap;overflow:visible">' +
+          '<div class="sub" style="font-weight:700">언제부터 언제까지 할까요?</div>' +   // 시작일·종료일 직접 고르기 (나연 2026-12-21)
+          '<div class="vow-dates"><label><span>시작일</span><input name="vs" type="date" value="' + dayKey(new Date()) + '"></label><i>~</i><label><span>종료일</span><input name="ve" type="date"></label></div>' +
+          '<div class="sub">기간을 누르면 종료일이 저절로 맞춰져요.</div><div class="chips" id="vdPick" style="margin:0;flex-wrap:wrap;overflow:visible">' +
             [3, 7, 21, 40, 100].map(function (d) { return '<button type="button" class="chip" data-v="' + d + '">' + d + '일</button>'; }).join('') +
             '<label class="vow-in"><input name="vd" type="number" min="1" max="365" value="' + ck[3] + '">일</label></div>' +
           '<div class="sub" style="font-weight:700">하루에 얼마나 드릴까요?</div><div class="chips" id="vmPick" style="margin:0;flex-wrap:wrap;overflow:visible">' +
@@ -2270,9 +2272,10 @@
     if (q.t === 'ch') return challengePage();
     function challengePage() {   // 나의 기도 챌린지 현황
       var all = myVows(), on = all.filter(function (x) { return !x.done && !vowInfo(x).over; }), off = all.filter(function (x) { return x.done || vowInfo(x).over; });
+      var soon = on.filter(function (x) { return !vowInfo(x).active; }).length;
       function card(x) { return '<div class="card vow-item-card"><p class="vow-title">' + esc(x.text) + '</p>' + vowTrack(x) + '</div>'; }
       return '<a class="btn small ghost" href="#/talk/prayer" style="align-self:flex-start">‹ 기도로</a>' +
-        '<div class="card note-cover" style="background:linear-gradient(150deg,#b5542a,#e9883f)"><div style="font-size:1.6rem">🏁</div><b>나의 기도 챌린지</b><p>' + on.length + '개 진행 중' + (off.length ? ' · 마친 챌린지 ' + off.length + '개' : '') + '</p></div>' +
+        '<div class="card note-cover" style="background:linear-gradient(150deg,#b5542a,#e9883f)"><div style="font-size:1.6rem">🏁</div><b>나의 기도 챌린지</b><p>' + (on.length - soon) + '개 진행 중' + (soon ? ' · 곧 시작 ' + soon + '개' : '') + (off.length ? ' · 마친 챌린지 ' + off.length + '개' : '') + '</p></div>' +
         (on.length ? on.map(card).join('') : '<p class="empty">진행 중인 챌린지가 없어요.</p>') +
         '<a class="btn ghost" href="#/talk/prayer?p=vow">＋ 새 챌린지 만들기</a>' +
         (off.length ? '<div class="sec-title"><b>🎉 마친 챌린지 ' + off.length + '</b></div>' + off.map(card).join('') : '');
@@ -2314,7 +2317,7 @@
     var vowToday = vows.filter(function (x) { var f = vowInfo(x); return f.active && f.todayOn; }).length, vowAct = vows.filter(function (x) { return vowInfo(x).active; }).length;
     var vowCard = vows.length ? '<a class="card vow-band" href="#/talk/prayer?t=ch"><span class="vb-ic">🏁</span><span class="vb-tx"><b>나의 기도 챌린지</b><small>' + vows.length + '개 진행 중 · 오늘 ' + vowToday + '/' + vowAct + ' 체크</small></span>' + (vowToday < vowAct ? '<i class="vb-dot"></i>' : '') + '<span class="vb-go">현황 보기 ›</span></a>' : '';
     // 위의 챌린지 띠는 빼고(나연 2026-12-06: 두 개라 헷갈림) → 「만들기」 버튼 아래 작은 현황 링크로
-    if (vows.length) form = form.replace('</form>', '<a class="ph-chlink" href="#/talk/prayer?t=ch">🏁 진행 중 ' + vows.length + '개 · 오늘 ' + vowToday + '/' + vowAct + ' 체크 · 현황 보기 ›</a></form>');
+    if (vows.length) form = form.replace('</form>', '<a class="ph-chlink" href="#/talk/prayer?t=ch">🏁 ' + (vowAct ? '진행 중 ' + vowAct + '개 · 오늘 ' + vowToday + '/' + vowAct + ' 체크' : '곧 시작 ' + vows.length + '개') + ' · 현황 보기 ›</a></form>');
     return form + tabs +
       (tab === 'pastor' && hard ?'<div class="card ph-alert">❗ 「' + HEADS[1][1] + '」 기도가 <b>' + hard + '개</b> 있어요. 먼저 연락해 보세요.</div>' : '') + chips +
       (open.length ? '<div class="sec-title"><b>기도하고 있어요 ' + open.length + '</b></div>' + open.map(item).join('') : '') +
@@ -2379,21 +2382,38 @@
       $('#vkPick').onclick = function (e) {
         var b = e.target.closest('.chip'); if (!b) return;
         $('#vkPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
-        f.vd.value = b.dataset.d; f.vm.value = b.dataset.m; f.vn.hidden = b.dataset.v !== 'custom'; vowHelp();
+        f.vd.value = b.dataset.d; f.vm.value = b.dataset.m; f.vn.hidden = b.dataset.v !== 'custom'; vowEnd(); vowHelp();
       };
+      // 시작일 + 기간 ↔ 종료일을 서로 맞춤
+      function vowDay(k, n) { var d = new Date(k + 'T00:00:00'); d.setDate(d.getDate() + n); return dayKey(d); }
+      function vowStart() { return /^\d{4}-\d{2}-\d{2}$/.test(f.vs.value) ? f.vs.value : dayKey(new Date()); }
+      function vowDays() { return Math.max(1, Math.min(365, parseInt(f.vd.value, 10) || 1)); }
+      function vowEnd() { f.ve.value = vowDay(vowStart(), vowDays() - 1); }
+      function vowYmd(k) { return (k.slice(0, 4) !== dayKey(new Date()).slice(0, 4) ? k.slice(0, 4) + '년 ' : '') + md(k); }
       function vowHelp() {
-        var d = Math.max(1, Math.min(365, parseInt(f.vd.value, 10) || 0)), m = Math.max(0, Math.min(600, parseInt(f.vm.value, 10) || 0));
-        var end = new Date(); end.setDate(end.getDate() + d - 1);
+        var d = vowDays(), m = Math.max(0, Math.min(600, parseInt(f.vm.value, 10) || 0));
+        var st = vowStart(), end = vowDay(st, d - 1), today = dayKey(new Date());
+        f.ve.min = st; f.ve.max = vowDay(st, 364);
         var kind = $('#vkPick .on').dataset.v;
-        $('#vowHelp').textContent = '오늘(' + md(dayKey(new Date())) + ')부터 ' + md(dayKey(end)) + '까지 ' + d + '일 동안' + (m ? ', 하루 ' + vowTime(m) + '씩' : '') + ' 드려요. 날마다 체크하면 진행 막대가 채워져요.' +
+        $('#vowHelp').textContent = end < today ? '종료일이 이미 지났어요. 오늘이나 그 뒤로 골라 주세요.' : (st === today ? '오늘(' + md(st) + ')' : vowYmd(st)) + '부터 ' + vowYmd(end) + '까지 ' + d + '일 동안' + (m ? ', 하루 ' + vowTime(m) + '씩' : '') + ' 드려요. ' +
+          (st > today ? '시작하는 날부터 체크할 수 있어요. ' : st < today ? '지나간 날은 체크할 수 없고, 오늘부터 체크해요. ' : '') + '날마다 체크하면 진행 막대가 채워져요.' +
           (kind === 'thanks' ? ' 기간 중에 「감사 기도」를 쓰면 그날은 저절로 체크돼요.' : '');
         $('#vdPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', +c.dataset.v === d); });
         $('#vmPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', +c.dataset.v === m); });
       }
-      $('#vdPick').onclick = function (e) { var b = e.target.closest('.chip'); if (!b) return; f.vd.value = b.dataset.v; vowHelp(); };
+      $('#vdPick').onclick = function (e) { var b = e.target.closest('.chip'); if (!b) return; f.vd.value = b.dataset.v; vowEnd(); vowHelp(); };
       $('#vmPick').onclick = function (e) { var b = e.target.closest('.chip'); if (!b) return; f.vm.value = b.dataset.v; vowHelp(); };
-      f.vd.oninput = f.vm.oninput = vowHelp;
-      vowHelp();
+      f.vd.oninput = function () { vowEnd(); vowHelp(); };
+      f.vm.oninput = vowHelp;
+      f.vs.onchange = function () { if (!f.vs.value) f.vs.value = dayKey(new Date()); vowEnd(); vowHelp(); };
+      f.ve.onchange = function () {
+        var st = vowStart(), n = f.ve.value ? Math.round((new Date(f.ve.value + 'T00:00:00') - new Date(st + 'T00:00:00')) / 864e5) + 1 : 0;
+        if (n < 1) { toast('종료일은 시작일과 같거나 뒤여야 해요'); vowEnd(); }
+        else if (n > 365) { toast('챌린지는 365일까지 할 수 있어요'); f.vd.value = 365; vowEnd(); }
+        else f.vd.value = n;
+        vowHelp();
+      };
+      vowEnd(); vowHelp();
       $('#psPick').onclick = function (e) {
         var b = e.target.closest('[data-v]'); if (!b) return;
         $('#psPick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
@@ -2408,15 +2428,17 @@
         if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 골라 주세요.'); return; }
         if (head === 'thanks') { S.thanksDays = S.thanksDays || {}; S.thanksDays[dayKey(new Date())] = 1; save(); }
         var vk = $('#vkPick .on').dataset.v;
-        var vow = head === 'vow' ? { kind: vk, name: vk === 'custom' ? f.vn.value.trim().slice(0, 20) : '', days: Math.max(1, Math.min(365, parseInt(f.vd.value, 10) || 21)), mins: Math.max(0, Math.min(600, parseInt(f.vm.value, 10) || 0)), start: dayKey(new Date()) } : null;
+        var vow = head === 'vow' ? { kind: vk, name: vk === 'custom' ? f.vn.value.trim().slice(0, 20) : '', days: vowDays(), mins: Math.max(0, Math.min(600, parseInt(f.vm.value, 10) || 0)), start: vowStart() } : null;
+        if (vow && vowDay(vow.start, vow.days - 1) < dayKey(new Date())) { toast('종료일이 이미 지났어요. 날짜를 다시 골라 주세요.'); return; }
+        var vowMade = vow ? '🏁 ' + vowName(vow) + ' ' + vow.days + '일 챌린지' + (vow.start > dayKey(new Date()) ? '를 만들었어요. ' + md(vow.start) + '에 시작해요' : '를 시작했어요') : '';
         var thx = head === 'thanks' && autoThanks();
         if (scope === 'me') {
           var list = prayers(); list.unshift({ id: 'q' + Date.now(), head: head, text: v, at: md(dayKey(new Date())), day: dayKey(new Date()), vow: vow, img: prShot || '' });
-          savePrayers(list); toast(thx ? '감사 기도 챌린지 오늘 체크 ✓ 🌾' : vow ? '🏁 ' + vowName(vow) + ' ' + vow.days + '일 챌린지를 시작했어요' : '나만 보는 기도로 저장했어요 🔒'); goTab('me'); return;
+          savePrayers(list); toast(thx ? '감사 기도 챌린지 오늘 체크 ✓ 🌾' : vow ? vowMade : '나만 보는 기도로 저장했어요 🔒'); goTab('me'); return;
         }
         var done = scope === 'pastor' ? '목사님께만 보냈어요 🙏' : scope === 'group' ? '목장 식구들과 나눴어요 🏡' : '교회와 나눴어요 ⛪';
         if (thx) done = '감사 기도 챌린지 오늘 체크 ✓ ' + done.replace(/ \S+$/, '');
-        if (vow) done = '🏁 ' + vowName(vow) + ' ' + vow.days + '일 챌린지를 시작했어요';
+        if (vow) done = vowMade;
         if (CLOUD) { f.querySelector('.btn').disabled = true; put(YG.addPost({ cat: 'pray', head: head, scope: scope, text: v, vow: vow, img: prShot || '' }), done); f.reset(); goTab(scope); return; }
         S.posts.unshift({ id: 'p' + Date.now(), cat: 'pray', head: head, vow: vow || undefined, img: prShot || '', scope: scope, group: scope === 'group' ? S.me.group : undefined, author: S.me.name, text: v, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
         save(); toast(done); goTab(scope);
@@ -3040,7 +3062,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {

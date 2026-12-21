@@ -296,6 +296,10 @@ textarea { resize: none; line-height: 1.55; }
 .note-b.on { background: var(--green); border-color: var(--green); color: #fff; }
 /* 작정 기도 (2026-11-25) */
 .vow-set { display: flex; flex-direction: column; gap: 8px; background: #fff8f0; border: 1px solid #f3dcc4; border-radius: 12px; padding: 12px; }
+.vow-dates { display: flex; align-items: flex-end; gap: 6px; }
+.vow-dates label { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: .8rem; color: #6f6a60; }
+.vow-dates input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 1rem; color: #2a2a26; padding: 9px 8px; border: 1px solid #e3e0d8; border-radius: 10px; background: #fff; min-height: 44px; -webkit-appearance: none; appearance: none; }
+.vow-dates > i { font-style: normal; color: #6f6a60; padding-bottom: 12px; }
 .vow-in { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: #6f6a60; }
 .vow-in input { width: 64px; font: inherit; padding: 6px 8px; border: 1px solid #e3e0d8; border-radius: 999px; text-align: center; }
 .vow { background: #fff8f0; border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
