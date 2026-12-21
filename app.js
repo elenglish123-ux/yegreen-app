@@ -3040,7 +3040,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1220d <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3285,10 +3285,11 @@
         return '<div class="it" data-pname="' + esc(x.name) + '" style="flex-wrap:wrap;row-gap:8px">' + av(x.name, 34) + '<span style="flex:1 1 55%"><b style="display:block">' + esc(x.name) + '</b><span class="sub" style="font-weight:500;font-size:.8rem">' + esc(x.group || '목장 없음') + (x.phone ? ' · 📞 ' + esc(x.phone) : '') + '</span></span>' +
           '<select data-prole="' + i + '" style="width:auto"' + (x.role === 'pastor' || S.adminRole !== 'pastor' ? ' disabled' : '') + '>' + Object.keys(roleName).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + roleName[k] + '</option>'; }).join('') + '</select>' +
           (CLOUD ? '<select data-pgroup="' + i + '" style="width:auto"><option value="">목장 없음</option>' + S.groups.map(function (g) { return '<option' + (g.name === x.group ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>' +
+            (isStaffMe() && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader' || x.id === YG.myUid()) ? '<button class="btn small ghost" style="flex:0 0 auto" data-pname2="' + i + '" title="이름 바꾸기">✏️ 이름</button>' : '') +
             (isStaffMe() && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn small ghost" style="flex:0 0 auto" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑</button>' : '') +
             (x.role !== 'pastor' && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn small ghost" style="flex:0 0 auto" data-pout="' + i + '">빼기</button>' : '') : '') + '</div>';
       }).join('') + '</div>' +
-      (CLOUD ? '<p class="sub">' + (isStaffMe() ? '🔑은 비밀번호를 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 📞는 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요. ' + (S.adminRole !== 'pastor' ? '권한 바꾸기는 목사님만 할 수 있어요. ' : '') : '') + '「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
+      (CLOUD ? '<p class="sub">' + (isStaffMe() ? '✏️은 잘못 적은 이름을 고쳐요. 🔑은 비밀번호를 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 📞는 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요. ' + (S.adminRole !== 'pastor' ? '권한 바꾸기는 목사님만 할 수 있어요. ' : '') : '') + '「빼기」는 교회를 떠난 분을 앱에서 빼요. 그분은 더 이상 앱에 들어올 수 없어요.</p>' : '<p class="sub">연락처·생일 같은 개인정보를 관리자 화면에 둘지는 2차 미팅에서 정해요. 지금은 이름과 목장만 보여요.</p>');
   }
 
   function adminRoute(sub) {
@@ -3364,6 +3365,15 @@
     on('[data-remove]', function (b) { if (!confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return; put(YG.removePost(postOf(b.dataset.remove)), '글을 지웠어요'); });
     document.querySelectorAll('[data-prole]').forEach(function (s) { s.onchange = function () { put(YG.setRole(S.people[s.dataset.prole].id, s.value), '권한을 바꿨어요'); }; });
     document.querySelectorAll('[data-pgroup]').forEach(function (s) { s.onchange = function () { put(YG.setGroup(S.people[s.dataset.pgroup].id, s.value), '목장을 바꿨어요'); }; });
+    on('[data-pname2]', function (b) {   // 이름 바꾸기 (2026-12-21)
+      var x = S.people[b.dataset.pname2], n = prompt(x.name + '님의 이름을 바르게 적어 주세요.', x.name);
+      if (n == null) return;
+      n = n.trim().replace(/\s+/g, ' ');
+      if (!n || n.length > 20 || /[<>]/.test(n)) { toast('이름을 1~20자로 적어 주세요'); return; }
+      if (n === x.name) return;
+      if (S.people.some(function (p) { return p.id !== x.id && p.name === n; }) && !confirm('「' + n + '」님이 이미 있어요. 같은 이름으로 바꿀까요?')) return;
+      put(YG.rename(x.id, n), x.name + '님을 ' + n + '님으로 바꿨어요');
+    });
     on('[data-ppin]', function (b) {   // 비밀번호 다시 정해 주기 + 잠금 풀기 (2026-12-18)
       var x = S.people[b.dataset.ppin];
       var n = prompt(x.name + '님의 새 비밀번호(숫자 4자리)를 적어 주세요.\n정한 숫자는 본인께 직접 알려 드리고, 로그인한 뒤 「비밀번호 바꾸기」로 바꾸시라고 말씀해 주세요.');

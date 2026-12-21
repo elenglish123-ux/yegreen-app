@@ -183,6 +183,7 @@
         // 앱 사용 현황 (2026-12-19): 하루 한 번 「오늘 열었음」만 남기고, 목사님·간사님은 숫자만 받음
         visit: function () { cl.rpc('yg_visit').then(function () {}, function () {}); },
         usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
+        rename: function (id, name) { return cl.rpc('yg_rename', { p_uid: id, p_name: name }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('permission-denied'); ['members', 'groups', 'sgroups'].forEach(function (c) { rerun(c); }); }); },   // 이름 바꾸기 (2026-12-21)
         sgJoin: function (name, on) { return cl.rpc('yg_sg_join', { p_name: name, p_on: !!on }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('들어갈 수 없는 방이에요'); rerun('members'); rerun('sgroups'); }); },
         hint: function (cb) { cl.rpc('yg_group_hint').then(function (r) { cb(r.error ? {} : (r.data || {})); }, function () { cb({}); }); },
         // 우리 목장 식구: 이름·역할·목장만 (가입 메모·신청 시각은 서버가 주지 않음, 2026-12-17). 서버에 함수가 아직 없으면 예전 방식으로
@@ -516,6 +517,7 @@
   YG.setRole = function (id, role) { return A.update('members', id, { role: role }); };
   YG.setQt = function (id, on) { return A.update('members', id, { qt: !!on }); };   // 큐티 모임 식구 (목장과 따로)
   YG.setGroup = function (id, group) { return A.update('members', id, { group: group }); };
+  YG.rename = function (id, name) { return need() || (A.rename ? A.rename(id, name) : Promise.reject(new Error('서버에서만 돼요'))); };   // 이름 바꾸기: 서버가 권한을 다시 확인 (2026-12-21)
   YG.removeMember = function (id) { return A.update('members', id, { status: 'removed', group: '' }); };
   YG.addGroup = function (name) { return A.set('groups', name, { name: name, leader: '', meeting: '', rsvp: {} }); };
   YG.setLeader = function (name, leader) { return A.update('groups', name, { leader: leader }); };

@@ -153,8 +153,8 @@
     return '<div class="card"><h2>교인 ' + S.people.length + '명<span style="margin-left:auto;width:220px"><input id="pq" placeholder="이름으로 찾기"></span></h2><table><tr><th>이름</th><th>' + (CLOUD ? '가입 번호' : '') + '</th><th>목장</th><th>큐티 모임</th><th>권한</th><th></th></tr>' +
       S.people.map(function (x, i) {
         return '<tr data-pname="' + esc(x.name) + '"><td>' + av(x.name) + '<b>' + esc(x.name) + '</b></td><td style="color:var(--muted)">' + esc(x.phone || '') + '</td><td>' + esc(x.group || '—') + '</td><td><label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-pqt="' + i + '"' + (x.qt ? ' checked' : '') + '>📖</label></td><td><select class="inline" data-prole="' + i + '"' + (x.role === 'pastor' || S.adminRole !== 'pastor' ? ' disabled' : '') + '>' +
-          Object.keys(ROLE_ALL).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + ROLE_ALL[k] + '</option>'; }).join('') + '</select></td><td>' + (CLOUD && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn ghost sm" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑 비밀번호</button>' : '') + '</td></tr>';
-      }).join('') + '</table></div>' + (CLOUD ? '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">🔑 비밀번호: 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 가입 번호는 그분이 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요.' + (S.adminRole !== 'pastor' ? ' 권한 바꾸기와 목사님·관리자 비밀번호는 목사님만 할 수 있어요.' : '') + '</p>' : '') +
+          Object.keys(ROLE_ALL).map(function (k) { return '<option value="' + k + '"' + (k === x.role ? ' selected' : '') + '>' + ROLE_ALL[k] + '</option>'; }).join('') + '</select></td><td>' + (CLOUD && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader' || x.id === YG.myUid()) ? '<button class="btn ghost sm" data-pname2="' + i + '" title="이름 바꾸기">✏️ 이름</button> ' : '') + (CLOUD && (S.adminRole === 'pastor' || x.role === 'member' || x.role === 'leader') ? '<button class="btn ghost sm" data-ppin="' + i + '" title="비밀번호 다시 정하기">🔑 비밀번호</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>' + (CLOUD ? '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">✏️ 이름: 잘못 적은 이름을 고쳐요. 목자 표시와 기도방 명단도 함께 바뀌고, 이미 쓴 글의 이름은 그대로예요.<br>🔑 비밀번호: 잊었거나 여러 번 틀려 막힌 분의 비밀번호를 새로 정해 드려요(막힌 것도 풀려요). 가입 번호는 그분이 가입할 때 쓴 번호예요. 번호를 잘못 쓰신 분은 이 번호로 로그인하시면 돼요.' + (S.adminRole !== 'pastor' ? ' 권한 바꾸기와 목사님·관리자 비밀번호는 목사님만 할 수 있어요.' : '') + '</p>' : '') +
       (CLOUD ? '' : '<p style="color:var(--muted);font-size:13.5px;margin-top:10px">연락처·생일 같은 개인정보를 둘지는 2차 미팅에서 정해요. 지금은 이름·목장·권한만 보여요.</p>');
   }
 
@@ -564,6 +564,15 @@
       b.disabled = true; put(YG.approve(a.id, g), a.name + '님을 승인했어요' + (g ? ' · ' + g : ''));
     });
     on('[data-deny]', function (b) { if (!confirm('등록 교인이 아니라고 안내할까요?')) return; put(YG.deny(b.dataset.deny), '가입을 거절했어요'); });
+    on('[data-pname2]', function (b) {   // 이름 바꾸기 (2026-12-21)
+      var x = S.people[b.dataset.pname2], n = prompt(x.name + '님의 이름을 바르게 적어 주세요.', x.name);
+      if (n == null) return;
+      n = n.trim().replace(/\s+/g, ' ');
+      if (!n || n.length > 20 || /[<>]/.test(n)) { toast('이름을 1~20자로 적어 주세요'); return; }
+      if (n === x.name) return;
+      if (S.people.some(function (p) { return p.id !== x.id && p.name === n; }) && !confirm('「' + n + '」님이 이미 있어요. 같은 이름으로 바꿀까요?')) return;
+      put(YG.rename(x.id, n), x.name + '님을 ' + n + '님으로 바꿨어요');
+    });
     on('[data-ppin]', function (b) {   // 비밀번호 다시 정해 주기 + 잠금 풀기 (2026-12-19, 앱과 같음)
       var x = S.people[b.dataset.ppin];
       var n = prompt(x.name + '님의 새 비밀번호(숫자 4자리)를 적어 주세요.\n정한 숫자는 본인께 직접 알려 드리고, 로그인한 뒤 「비밀번호 바꾸기」로 바꾸시라고 말씀해 주세요.');
