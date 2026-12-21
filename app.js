@@ -151,6 +151,7 @@
     talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
     more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    find: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19c.6-3.6 3.1-5.500 6.5-5.5 1 0 1.900.15 2.7.5"/><circle cx="16.5" cy="16.5" r="2.9"/><path d="m18.7 18.7 2.3 2.3"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     back: '<path d="m15 5-7 7 7 7"/>',
@@ -693,7 +694,7 @@
   }  function home() {
     setTimeout(gpRemind, 0);   // 목자: 주일 지나 기도제목 안 올렸으면 알림
     setTimeout(satNudge, 900);   // 토요일 저녁: 이번 주 밀린 말씀이 있으면 한 번 안내
-    renderTop({ brand: true, bell: true });
+    renderTop({ brand: true, bell: true, right: '<a class="icon-btn" href="#/find" aria-label="교인 찾기">' + svg('find', 2) + '</a>' });   // 교인 찾기 (목사님 의견 2026-12-21)
     var s = (MEDIA.sunday || [])[0];
     var evs = upcoming(), byDay = [];   // 같은 날 일정은 한 줄로 묶음
     evs.forEach(function (e) { var g = byDay[byDay.length - 1]; if (g && g.date === e.date) g.items.push(e); else byDay.push({ date: e.date, items: [e] }); });
@@ -1259,7 +1260,15 @@
   }
   function gpPrevWeek() { var d = new Date(); d.setDate(d.getDate() - 7); return gpWeek(d); }
   function gpRange(wk) { var e = new Date(wk + 'T00:00:00'), s = new Date(e); s.setDate(s.getDate() - 6); return (s.getMonth() + 1) + '/' + s.getDate() + ' ~ ' + (e.getMonth() + 1) + '/' + e.getDate(); }
-  function gpOf(group, wk) { return S.posts.filter(function (p) { return p.cat === 'gpray' && p.group === group && p.week === wk && !p.hidden; })[0] || null; }
+  function gpOf(group, wk) { return S.posts.filter(function (p) { return p.cat === 'gpray' && p.head !== 'mine' && p.group === group && p.week === wk && !p.hidden; })[0] || null; }
+  // 목원이 스스로 남긴 한 줄: head 'mine' (목사님 의견 2026-12-21). 한 사람에 하나, 새로 쓴 것이 먼저
+  function gpMineAll(group, wk) {
+    var seen = {};
+    return S.posts.filter(function (p) { return p.cat === 'gpray' && p.head === 'mine' && p.group === group && p.week === wk && !p.hidden && (p.items || [])[0]; })
+      .filter(function (p) { var k = p.uid || p.author; if (seen[k]) return false; seen[k] = 1; return true; });
+  }
+  function gpMineMe(group, wk) { return gpMineAll(group, wk).filter(function (p) { return p.mine; })[0] || null; }
+  function gpRx(p) { return '<button type="button" class="rx gp-rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '" aria-label="기도했어요">🙏 ' + (p.reacted ? '기도했어요' : '기도하기') + (p.count ? ' · ' + p.count + '명' : '') + '</button>'; }
   function amLeaderOf(group) {
     if (!S.me || !S.me.approved) return false;
     if (!CLOUD) return true;   // 시안: 누구나 써 볼 수 있게 (실제로는 목자만)
@@ -1276,10 +1285,18 @@
     });
     save();
   }
-  function gpList(p) {
+  function gpList(p, own) {   // p: 목자님이 올린 것(없을 수 있음), own: 목원이 스스로 남긴 줄
+    own = (own || []).slice(); p = p || { items: [] };
+    var li = function (n, t, mine) { return '<li><b>' + esc(n) + (p.lead && n === p.lead ? '<em class="gp-lead">목자</em>' : '') + '</b><span>' + esc(t) + (mine ? gpRx(mine) : '') + '</span></li>'; };
+    var rows = (p.items || []).filter(function (x) { return x.t; }).map(function (x) {
+      var o = own.filter(function (y) { return y.author === x.n; })[0];   // 본인이 쓴 것이 있으면 그것으로
+      if (o) { own.splice(own.indexOf(o), 1); return li(x.n, o.items[0].t, o); }
+      return li(x.n, x.t);
+    }).concat(own.map(function (o) { return li(o.author, o.items[0].t, o); }));
     return (p.img ? '<img class="qt-img pr-img" src="' + esc(p.img) + '" alt="목장 기도제목 사진" data-qtview="1">' : '') +
-      ((p.items || []).filter(function (x) { return x.t; }).length ? '<ol class="gp-list">' + p.items.filter(function (x) { return x.t; }).map(function (x) { return '<li><b>' + esc(x.n) + (p.lead && x.n === p.lead ? '<em class="gp-lead">목자</em>' : '') + '</b><span>' + esc(x.t) + '</span></li>'; }).join('') + '</ol>' : '') +
-      (p.common ? '<div class="gp-common"><b>🏡 목장 함께</b> ' + esc(p.common) + '</div>' : '');
+      (rows.length ? '<ol class="gp-list">' + rows.join('') + '</ol>' : '') +
+      (p.common ? '<div class="gp-common"><b>🏡 목장 함께</b> ' + esc(p.common) + '</div>' : '') +
+      (p.id ? '<div class="gp-rxrow"><span>우리 목장 기도제목으로</span>' + gpRx(p) + '</div>' : '');
   }
   // 목장방 카드
   function gpCard(group, names, q, leader) {
@@ -1290,30 +1307,58 @@
     var editing = q && (q.gp === 'edit' || q.gpw);
     var mine = gpOf(group, target);
     var form = function () {
-      var old = {}; (mine && mine.items || []).forEach(function (x) { old[x.n] = x.t; });
+      var old = {}, self = {}; (mine && mine.items || []).forEach(function (x) { old[x.n] = x.t; });
+      gpMineAll(group, target).forEach(function (p) { if (!p.mine) self[p.author] = p.items[0].t; });
       return '<form id="gpForm" data-lead="' + esc(leader || '') + '" data-week="' + target + '" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">' +
         '<div class="sub" style="font-size:.8rem">' + gpRange(target) + ' 주 · 목원마다 한 줄씩 적어 주세요 (빈칸은 빼고 저장돼요)</div>' +
-        names.map(function (n, i) { return '<label class="gp-row"><span>' + esc(n) + (leader && n === leader ? '<em class="gp-lead">목자</em>' : '') + '</span><input name="m' + i + '" data-n="' + esc(n) + '" maxlength="150" value="' + esc(old[n] || '') + '" placeholder="기도제목"></label>'; }).join('') +
+        names.map(function (n, i) { return self[n] ? '<div class="gp-row"><span>' + esc(n) + '</span><div class="gp-self">' + esc(self[n]) + '<small>본인이 적었어요</small></div></div>' : '<label class="gp-row"><span>' + esc(n) + (leader && n === leader ? '<em class="gp-lead">목자</em>' : '') + '</span><input name="m' + i + '" data-n="' + esc(n) + '" maxlength="150" value="' + esc(old[n] || '') + '" placeholder="기도제목"></label>'; }).join('') +
         '<label class="gp-row"><span>🏡 함께</span><input name="common" maxlength="200" value="' + esc(mine && mine.common || '') + '" placeholder="목장 공동 기도제목 (선택)"></label>' +
         '<label class="ph-photo"><input type="file" accept="image/*" id="gpFile" hidden><span id="gpPrev">📷 손으로 쓴 기도제목 사진으로 올리기 (선택)</span></label>' +
         '<button class="btn">🙏 기도제목 저장하기</button>' +
         (!CLOUD ? '<p class="sub" style="font-size:.74rem;margin:0">(시안) 실제 앱에서는 목자님만 이 칸이 보여요.</p>' : '') + '</form>';
     };
+    var own = gpMineAll(group, wk), me = gpMineMe(group, wk), meName = S.me.name;
+    // 내 기도제목 한 줄: 목원이 스스로 (목자님은 위 칸에서 함께)
+    var given = me ? me.items[0].t : ((cur && cur.items || []).filter(function (x) { return x.n === meName; })[0] || {}).t || '';
+    var myForm = lead ? '' : '<form id="gpMine" class="gp-mine"><b>✏️ 내 기도제목 ' + (me ? '고치기' : '남기기') + '</b><textarea name="t" rows="2" maxlength="150" placeholder="이번 주 함께 기도해 주었으면 하는 것을 적어 주세요">' + esc(given) + '</textarea>' +
+      '<div class="row" style="gap:6px"><button class="btn small">' + (me ? '고쳐서 저장' : '올리기') + '</button>' + (me ? '<button type="button" class="btn small ghost" data-gpdel="' + esc(me.id) + '" style="flex:0 0 auto">지우기</button>' : '') + '</div>' +
+      '<small>우리 목장 식구와 목사님·관리자가 볼 수 있어요.</small></form>';
     var body;
     if (cur && !editing) {
-      body = '<div class="gp-done">✓ ' + esc(cur.lead || cur.author || '목자') + ' 목자님이 올렸어요</div>' + gpList(cur) +
+      body = '<div class="gp-done">✓ ' + esc(cur.lead || cur.author || '목자') + ' 목자님이 올렸어요</div>' + gpList(cur, own) +
         (lead ? '<a class="btn small ghost" href="#/talk/group?gp=edit" style="margin-top:8px">고쳐 쓰기</a>' : '');
     } else if (lead) {
-      body = (cur ? '' : '<p class="sub" style="margin:0">목장 모임 때 이 칸을 열고 목원들 기도제목을 적어 주세요. 목원들이 목장방에서 함께 보며 서로를 위해 기도해요.</p>') + form();
+      body = (cur ? '' : '<p class="sub" style="margin:0">목장 모임 때 이 칸을 열고 목원들 기도제목을 적어 주세요. 목원들이 목장방에서 함께 보며 서로를 위해 기도해요.</p>') + form() + (!cur && own.length ? '<div class="sub" style="font-weight:700;margin-top:12px">목원들이 적은 기도제목</div>' + gpList(null, own) : '');
     } else {
-      body = '<p class="sub" style="margin:0">목자님이 목장 모임 때 우리 목장 기도제목을 적어요. 올라오면 여기에서 함께 보며 서로를 위해 기도해요.</p>';
+body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 올라온 기도제목이 없어요. 먼저 한 줄 남겨 보세요. 서로를 위해 함께 기도해요.</p>';
     }
     var remind = lead && !last && !editing ? '<a class="card gp-remind" href="#/talk/group?gpw=' + prev + '">⏰ <b>지난주(' + gpRange(prev) + ') 기도제목이 아직 없어요</b><span>지금 올리기 ›</span></a>' : '';
-    var past = S.posts.filter(function (p) { return p.cat === 'gpray' && p.group === group && p.week !== wk && !p.hidden; }).sort(function (a, b) { return a.week < b.week ? 1 : -1; });
-    return remind + '<div class="card gp-card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 이번 주 목장 기도제목</b><span class="sub">' + gpRange(target) + '</span></div>' + body +
-      (past.length ? '<details class="gp-past"><summary>지난 기도제목 ' + past.length + '주</summary>' + past.map(function (p) { return '<div class="gp-week"><div class="sub" style="font-weight:700">' + gpRange(p.week) + '</div>' + gpList(p) + '</div>'; }).join('') + '</details>' : '') + '</div>';
+    var past = S.posts.filter(function (p) { return p.cat === 'gpray' && p.group === group && p.week !== wk && !p.hidden; }).map(function (p) { return p.week; }).filter(function (w, i, l) { return l.indexOf(w) === i; }).sort().reverse();
+    return remind + '<div class="card gp-card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 이번 주 목장 기도제목</b><span class="sub">' + gpRange(target) + '</span></div>' + body + (editing ? '' : myForm) +
+      (past.length ? '<details class="gp-past"><summary>지난 기도제목 ' + past.length + '주</summary>' + past.map(function (w) { return '<div class="gp-week"><div class="sub" style="font-weight:700">' + gpRange(w) + '</div>' + gpList(gpOf(group, w), gpMineAll(group, w)) + '</div>'; }).join('') + '</details>' : '') + '</div>';
   }
   function bindGp() {
+    var mf = $('#gpMine');
+    if (mf) mf.onsubmit = function (e) {
+      e.preventDefault();
+      var t = mf.t.value.trim(), group = S.me.group, wk = gpWeek(), old = gpMineMe(group, wk);
+      if (!t) { toast('기도제목을 적어 주세요'); return; }
+      if (old && old.items[0].t === t) { toast('이미 올라가 있어요 🙏'); return; }
+      var doc = { cat: 'gpray', head: 'mine', scope: 'group', week: wk, lead: '', items: [{ n: S.me.name, t: t }], common: '', img: '', text: S.me.name + ': ' + t };
+      if (CLOUD) {   // 새것을 먼저 올리고 예전 것을 지움(중간에 끊겨도 안 사라지게)
+        mf.querySelector('.btn').disabled = true;
+        put(YG.addPost(doc).then(function () { return old ? YG.removePost(old) : null; }), '내 기도제목을 올렸어요 🙏').then(function () { var b = $('#gpMine .btn'); if (b) b.disabled = false; }); return;
+      }
+      if (old) S.posts = S.posts.filter(function (x) { return x !== old; });
+      Object.assign(doc, { id: 'p' + Date.now(), group: group, author: S.me.name, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
+      S.posts.unshift(doc); save(); toast('내 기도제목을 올렸어요 🙏'); route();
+    };
+    var gd = document.querySelector('[data-gpdel]');
+    if (gd) gd.onclick = function () {
+      var p = S.posts.filter(function (x) { return x.id === gd.dataset.gpdel; })[0]; if (!p || !confirm('내 기도제목을 지울까요?')) return;
+      if (CLOUD) { put(YG.removePost(p), '지웠어요'); return; }
+      S.posts = S.posts.filter(function (x) { return x !== p; }); save(); route();
+    };
     var f = $('#gpForm'); if (!f) return;
     var shot = null;
     $('#gpFile').onchange = function () {
@@ -1356,14 +1401,15 @@
     var q = parse().q, wk = q.w === 'this' ? gpWeek() : gpPrevWeek();
     var groups = CLOUD ? (S.groups || []).map(function (g) { return g.name; }) : DEMO_GROUPS.map(function (g) { return g.name; });
     var leaderOf = function (n) { var g = CLOUD ? (S.groups || []).filter(function (x) { return x.name === n; })[0] : demoGroup(n); return g && g.leader || ''; };
-    var rows = groups.map(function (n) { return { n: n, p: gpOf(n, wk), leader: leaderOf(n) }; });
+    var rows = groups.map(function (n) { return { n: n, p: gpOf(n, wk), own: gpMineAll(n, wk), leader: leaderOf(n) }; });
     var miss = rows.filter(function (r) { return !r.p; });
     return '<div class="card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 목장 기도제목</b><span class="sub">' + gpRange(wk) + '</span></div>' +
       '<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><a href="#/admin/gpray"' + (q.w === 'this' ? '' : ' class="on"') + '>지난주</a><a href="#/admin/gpray?w=this"' + (q.w === 'this' ? ' class="on"' : '') + '>이번 주</a></div>' +
       '<div class="rd-stats"><div><b>' + (rows.length - miss.length) + '</b><span>목장 올림</span></div><div><b style="color:#c9502a">' + miss.length + '</b><span>아직 안 올림</span></div></div>' +
       (miss.length ? '<button class="btn" data-gpnudge="' + wk + '" style="width:100%;margin-top:4px">⏰ 안 올린 ' + miss.length + '개 목장 목자님께 알림 보내기</button>' : '<p class="sub" style="text-align:center">모든 목장이 올렸어요 🙌</p>') + '</div>' +
       rows.map(function (r) {
-        return r.p ? '<details class="card gp-admin"><summary><b>🏡 ' + esc(r.n) + '</b><span class="gp-ok">✓ 올림</span><small>' + esc(r.p.author || r.leader) + '</small></summary>' + gpList(r.p) + '</details>'
+        return r.p ? '<details class="card gp-admin"><summary><b>🏡 ' + esc(r.n) + '</b><span class="gp-ok">✓ 올림</span><small>' + esc(r.p.author || r.leader) + '</small></summary>' + gpList(r.p, r.own) + '</details>'
+          : r.own.length ? '<details class="card gp-admin miss"><summary><b>🏡 ' + esc(r.n) + '</b><span class="gp-no">목자님 아직</span><small>목원 ' + r.own.length + '명이 적음</small></summary>' + gpList(null, r.own) + '</details>'
           : '<div class="card gp-admin miss"><b>🏡 ' + esc(r.n) + '</b><span class="gp-no">아직</span><small>목자 ' + esc(r.leader || '미정') + '</small></div>';
       }).join('');
   }
@@ -3062,7 +3108,7 @@
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3547,6 +3593,43 @@
     return { parts: h.split('/').filter(Boolean), q: q };
   }
   var lastPath = null;
+  // ---------- 교인 찾기 (목사님 의견 2026-12-21) ----------
+  // 이름 두 글자 이상 → 서버(yg_find)가 맞는 분만 돌려줌. 전화번호는 목사님·관리자에게만
+  var FIND = { q: '', rows: null, n: 0 };
+  function findList() {
+    if (FIND.q.replace(/\s/g, '').length < 2) return '<p class="empty">이름을 두 글자 이상 적어 주세요.</p>';
+    if (!FIND.rows) return '<p class="empty">찾는 중…</p>';
+    if (FIND.rows === 'err') return '<p class="empty">찾지 못했어요. 잠시 뒤에 다시 해 주세요.</p>';
+    if (!FIND.rows.length) return '<p class="empty">「' + esc(FIND.q) + '」님을 찾지 못했어요.<br>아직 앱에 가입하지 않으셨을 수 있어요.</p>';
+    var R = { pastor: '담임목사', admin: '관리자', leader: '목자' };
+    return '<div class="card list fd-list">' + FIND.rows.map(function (x) {
+      var ph = String(x.phone || '').replace(/\D/g, '');
+      return '<div class="it">' + av(x.name, 40) + '<span class="fd-tx"><b>' + esc(x.name) + (R[x.role] ? '<em class="gp-lead">' + R[x.role] + '</em>' : '') + '</b><small>' + esc(x.group || (x.role === 'pastor' ? '예그린교회' : '목장 없음')) + '</small></span>' +
+        (ph ? '<a class="btn small ghost fd-tel" href="tel:' + ph + '">📞 ' + esc(ph.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')) + '</a>' : '') + '</div>';
+    }).join('') + '</div>' + (FIND.rows.length >= 20 ? '<p class="sub">20명까지 보여요. 이름을 더 적어 주세요.</p>' : '');
+  }
+  function findPage() {
+    renderTop({ back: '교인 찾기' });
+    var staff = S.me && ['admin', 'pastor'].indexOf(S.me.role) >= 0;
+    return '<input id="fdQ" class="fd-q" type="search" maxlength="20" autocomplete="off" placeholder="이름을 적어 주세요 (두 글자 이상)" value="' + esc(FIND.q) + '"><div id="fdR">' + findList() + '</div>' +
+      '<p class="sub" style="font-size:.8rem">🔒 앱에 가입한 우리 교회 식구만 나와요. ' + (staff ? '전화번호는 목사님·관리자에게만 보여요.' : '전화번호는 보이지 않아요.') + '</p>';
+  }
+  function bindFind() {
+    var el = $('#fdQ'), tm = 0; if (!el) return;
+    if (!FIND.q) el.focus();
+    el.oninput = function () {
+      FIND.q = el.value.trim(); FIND.rows = null; clearTimeout(tm); var my = ++FIND.n;
+      $('#fdR').innerHTML = findList();
+      if (FIND.q.replace(/\s/g, '').length < 2) return;
+      tm = setTimeout(function () {
+        var show = function (rows) { if (my !== FIND.n) return; FIND.rows = rows; var b = $('#fdR'); if (b) b.innerHTML = findList(); };
+        if (CLOUD) { YG.find(FIND.q).then(show, function () { show('err'); }); return; }
+        var all = []; DEMO_GROUPS.forEach(function (g) { all.push({ name: g.leader, group: g.name, role: 'leader' }); g.members.forEach(function (n) { all.push({ name: n, group: g.name, role: 'member' }); }); });
+        show(all.filter(function (x) { return x.name.replace(/\s/g, '').indexOf(FIND.q.replace(/\s/g, '')) >= 0; }).slice(0, 20));
+      }, 300);
+    };
+  }
+
   function route() {
     var r = parse(), p = r.parts, html = '', tab = 0, after = null;
     $('#app').classList.remove('no-tabs');
@@ -3568,6 +3651,7 @@
       case 'visit': tab = 4; html = visit(); break;
       case 'newcomer': tab = 4; html = newcomer(); after = bindNewcomer; break;
       case 'pin': tab = -1; html = pinPage(); after = bindPin; break;   // 비밀번호 바꾸기 (2026-11-29)
+      case 'find': tab = -1; html = findPage(); after = bindFind; break;   // 교인 찾기 (2026-12-21)
       case 'alerts': tab = -1; html = alerts(); after = bindAlerts; break;
       case 'routine': tab = 0; html = routinePage(); break;   // 나의 신앙 기록 (2026-12-05)
       case 'admin': tab = 4; html = adminRoute(p[1]); after = bindAdminAll; break;

@@ -865,3 +865,23 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .ir-tx b { font-size: 1rem; }
 .ir-tx small { color: var(--muted); font-size: .8rem; }
 .ir-row .btn.small { flex: none; width: auto; padding: 8px 12px; }
+
+/* 목원이 스스로 남기는 기도제목 · 기도했어요 (2026-12-21) */
+.gp-list li > span { flex: 1; min-width: 0; }
+.rx.gp-rx { font: inherit; font-size: .8rem; font-weight: 700; padding: 4px 11px; margin: 6px 0 0; border: 1.5px solid #cfdcd3; background: #fff; color: var(--green-d); cursor: pointer; display: table; }
+.rx.gp-rx.on { border-color: var(--green); background: var(--green-l); }
+.gp-rxrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .84rem; color: var(--muted); }
+.gp-rxrow .gp-rx { margin: 0; }
+.gp-mine { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding: 12px; background: #f6faf7; border-radius: 12px; }
+.gp-mine textarea { font: inherit; font-size: 1rem; padding: 10px; border: 1px solid #e3e0d8; border-radius: 10px; resize: vertical; min-height: 60px; }
+.gp-mine small { color: var(--muted); font-size: .76rem; }
+.gp-self { flex: 1; font-size: .92rem; line-height: 1.45; }
+.gp-self small { display: block; color: var(--muted); font-size: .74rem; }
+/* 교인 찾기 */
+.fd-q { font: inherit; font-size: 1.05rem; width: 100%; box-sizing: border-box; padding: 13px 16px; border: 1px solid #e3e0d8; border-radius: 14px; background: #fff; }
+.fd-list { padding: 2px 16px; }
+.fd-tx { flex: 1; min-width: 0; }
+.fd-tx b { display: block; }
+.fd-tx small { color: var(--muted); font-size: .84rem; }
+.fd-tel { flex: 0 0 auto; width: auto; font-size: .84rem; padding: 8px 10px; text-decoration: none; }
+.fd-list a.fd-tel::after { content: none; }

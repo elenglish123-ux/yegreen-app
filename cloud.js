@@ -182,6 +182,7 @@
         // 교회 목장 명단으로 추천 목장 (2026-12-19): 서버가 가입 대기자 번호를 알아볼 수 없는 글자로 바꿔 명단과 맞춰 봄. 목사님·간사님만
         // 앱 사용 현황 (2026-12-19): 하루 한 번 「오늘 열었음」만 남기고, 목사님·간사님은 숫자만 받음
         visit: function () { cl.rpc('yg_visit').then(function () {}, function () {}); },
+        find: function (q) { return cl.rpc('yg_find', { q: q }).then(function (r) { if (r.error) throw r.error; return r.data || []; }); },   // 교인 찾기 (2026-12-21)
         usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
         rename: function (id, name) { return cl.rpc('yg_rename', { p_uid: id, p_name: name }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('permission-denied'); ['members', 'groups', 'sgroups'].forEach(function (c) { rerun(c); }); }); },   // 이름 바꾸기 (2026-12-21)
         sgJoin: function (name, on) { return cl.rpc('yg_sg_join', { p_name: name, p_on: !!on }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('들어갈 수 없는 방이에요'); rerun('members'); rerun('sgroups'); }); },
@@ -507,6 +508,7 @@
   YG.restore = function (p) { return need() || A.update('posts', p.id, { hidden: false }); };
   YG.rsvp = function (going) { var o = {}; o['rsvp.' + uid] = going == null ? A.delField() : going; return need() || A.update('groups', member.group, o); };
   YG.setMeeting = function (text) { return need() || A.update('groups', member.group, { meeting: text, rsvp: {} }); };
+  YG.find = function (q) { return need() || (A.find ? A.find(q) : Promise.resolve([])); };
   YG.usage = function (cb) { if (A && A.usage) A.usage(cb); else cb(null); };
   YG.read = function (date, on) { return need() || A.set('reads', date, { n: A.inc(on ? 1 : -1) }, true); };
   YG.newcomer = function (d) { d.ts = now(); d.by = uid; return need() || A.add('newcomers', d); };
