@@ -885,3 +885,29 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .fd-tx small { color: var(--muted); font-size: .84rem; }
 .fd-tel { flex: 0 0 auto; width: auto; font-size: .84rem; padding: 8px 10px; text-decoration: none; }
 .fd-list a.fd-tel::after { content: none; }
+.gp-wk { border-top: 1px solid #ece8df; margin-top: 8px; padding-top: 8px; } .gp-wk > summary { color: var(--green-d); font-size: .95rem; padding: 4px 0; }
+.gp-admin .gp-past summary::after { content: ' ▾'; color: #9a958a; } .gp-admin .gp-past details[open] > summary::after, .gp-admin .gp-past[open] > summary::after { content: ' ▴'; }
+
+.gpa-top { display: flex; flex-direction: column; gap: 10px; } .gpa-wk { flex-wrap: nowrap; overflow-x: auto; }
+.gpa-wk .chip { flex: none; }
+.gpa { padding: 18px; } .gpa-h { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 2px solid var(--green); margin-bottom: 4px; } .gpa-h b { font-size: 1.25rem; font-weight: 800; color: var(--green-d); } .gpa-h span { color: #6f6a60; font-size: .95rem; }
+.gpa .gp-list li { display: block; padding: 11px 0; } .gpa .gp-list li > b { display: flex; align-items: center; gap: 6px; font-size: .98rem; width: auto; } .gpa .gp-list li > span { display: block; font-size: 1.12rem; line-height: 1.55; margin-top: 2px; word-break: keep-all; }
+.gpa .gp-lead { margin: 0; } .gpa .gp-rxrow > span { display: none; } .gpa .gp-rxrow { justify-content: flex-end; }
+.gpa .gp-common { font-size: 1.08rem; line-height: 1.55; }
+.gpa-miss summary { cursor: pointer; font-weight: 700; } .gpa-miss summary b { color: #c9502a; } .gpa-miss p { line-height: 1.8; margin: 10px 0 12px; word-break: keep-all; }
+
+.gpa { padding: 0 18px; } .gpa .gpa-h { cursor: pointer; list-style: none; align-items: center; gap: 10px; min-height: 62px; padding: 0; margin: 0; border: 0; } .gpa-h::-webkit-details-marker { display: none; }
+.gpa-h b { flex: 1; } .gpa-h i { width: 11px; height: 11px; border-right: 2.5px solid var(--green); border-bottom: 2.5px solid var(--green); transform: rotate(45deg); margin: -5px 3px 0 4px; } .gpa[open] .gpa-h i { transform: rotate(-135deg); margin-top: 5px; }
+.gpa[open] { padding-bottom: 16px; } .gpa[open] .gpa-h { border-bottom: 2px solid var(--green); margin-bottom: 4px; }
+
+/* 예배 생방송 (2026-12-22) */
+.lv{display:flex;align-items:center;gap:14px;border-radius:18px;padding:16px;background:#d93a3f;color:#fff;box-shadow:0 4px 14px rgba(217,58,63,.28)}
+.lv.soon{background:var(--green-d);box-shadow:none}
+.lv-ic{width:46px;height:46px;border-radius:50%;background:#fff;flex:none;display:flex;align-items:center;justify-content:center}
+.lv-ic i{border-left:16px solid #d93a3f;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}.lv.soon .lv-ic i{border-left-color:var(--green-d)}
+.lv-tx{flex:1;min-width:0}.lv-tx small{display:block;font-size:.88rem;font-weight:700;opacity:.92}.lv-tx b{display:block;font-size:1.14rem;font-weight:800;word-break:keep-all;line-height:1.35}
+.lv-go{font-size:1.6rem;font-weight:700}
+.lv-pl{position:relative;background-size:cover;background-position:center}.lv-badge{position:absolute;left:10px;top:10px;background:#d93a3f;color:#fff;font-weight:800;font-size:.85rem;border-radius:8px;padding:4px 10px;display:flex;align-items:center;gap:6px}.lv-badge i{width:8px;height:8px;border-radius:50%;background:#fff}
+.lv-wait{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:6px;background:var(--green-d)}.lv-wait b{font-size:1.3rem}
+.lv-btns{display:grid;gap:10px}.lv-tip p{margin:4px 0 0}
+.lv-wait span{padding:0 16px;text-align:center;font-size:.95rem}.lv-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eeeae1}.lv-row:last-of-type{border:0}

@@ -394,6 +394,7 @@
     S.groupMembers = S.people.filter(function (p) { return member.group && p.group === member.group; }).map(function (p) { return { name: p.name, role: p.role }; });
     S.reads = {}; (cache.reads || []).forEach(function (r) { S.reads[r.id] = Math.max(0, r.n || 0); });
     S.juboOpen = !(cache.settings && cache.settings.juboOpen === false);
+    var lv = cache.settings && cache.settings.live || {}; S.live = { on: Number(lv.on) || 0, off: String(lv.off || '') };   // 예배 생방송 버튼 (2026-12-22)
     S.newcomers = (cache.newcomers || []).slice().sort(byTs);
     // 알림함: 가입한 뒤에 온 교회 알림만, 읽음 표시는 이 기기에
     S.notifRead = S.notifRead || {};
@@ -550,6 +551,7 @@
     return need() || A.set('answers', l.id + '_' + uid, d, true);
   };
   YG.replyAnswer = function (a, text) { return need() || A.update('answers', a.id, { reply: String(text || '').slice(0, 300), replyBy: myName(), replyTs: now() }); };
+  YG.setLive = function (v) { return A.set('settings', 'app', { live: { on: Number(v.on) || 0, off: String(v.off || '') } }, true); };
   YG.setJubo = function (open) { return A.set('settings', 'app', { juboOpen: !!open }, true); };
   YG.today = function () { return dayKey(new Date()); };
 })();

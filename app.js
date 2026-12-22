@@ -341,11 +341,12 @@
     var toP = S.posts.filter(function (p) { return p.cat === 'pray' && p.scope === 'pastor' && !p.answered && !p.mine && !p.hidden; });
     var all = toP.length, hard = toP.filter(function (p) { return p.head === 'hard'; }).length;
     var groups = CLOUD ? (S.groups || []).map(function (g) { return g.name; }) : DEMO_GROUPS.map(function (g) { return g.name; });
-    var wk = gpPrevWeek(), done = groups.filter(function (n) { return gpOf(n, wk); }).length;
+    // 최근 7일 안에 올린 목장 수 (주가 바뀌어도 0이 되지 않게, 나연 2026-12-22)
+    var led = gpGroups().filter(function (g) { return g.l; }), done = led.filter(function (g) { return S.posts.some(function (p) { return p.cat === 'gpray' && p.group === g.n && !p.hidden && p.ts > Date.now() - 7 * 864e5; }); }).length;
     var pend = (S.pending || []).length;
     var items = [];
     if (pastor) items.push('<a href="#/talk/prayer?t=pastor"' + (all ? ' class="alert"' : '') + '><b>' + (hard ? '❗ ' : '') + all + '</b><span>목사님께 온 기도</span></a>');
-    if (groups.length) items.push('<a href="#/admin/gpray"><b>' + done + '/' + groups.length + '</b><span>목장 기도제목</span></a>');
+    if (groups.length) items.push('<a href="#/admin/gpray"><b>' + done + '/' + led.length + '</b><span>목장 기도제목</span></a>');
     items.push('<a href="#/admin/members"' + (pend ? ' class="alert"' : '') + '><b>' + pend + '</b><span>가입 신청</span></a>');
     items.push('<a href="#/admin/send"><b>📣</b><span>공지 보내기</span></a>');
     return '<div class="card home-staff"><div class="hs-t">' + (pastor ? '🙏 목사님께' : '🛠 관리자') + '</div><div class="hs-row">' + items.join('') + '</div></div>';
@@ -514,10 +515,10 @@
     var dg = !CLOUD && demoGroup(S.me.group);
     var meet = CLOUD ? (S.meeting && S.meeting.text) : (S.meeting && S.meeting.custom ? S.meeting.text : dg ? dg.meet : '');
     var lead = amLeaderOf(S.me.group) && (CLOUD || !!dg);
-    var miss = lead && !gpOf(S.me.group, gpPrevWeek());
-    return '<a class="card home-group" href="' + (miss ? '#/talk/group?gpw=' + gpPrevWeek() : '#/talk/group') + '"><span class="hg-ic">🏡</span><span class="hg-tx"><b>' + esc(S.me.group) + '</b><small>' +
+    var miss = lead && !gpFresh(S.me.group);
+    return '<a class="card home-group" href="' + (miss ? '#/talk/group?gp=edit' : '#/talk/group') + '"><span class="hg-ic">🏡</span><span class="hg-tx"><b>' + esc(S.me.group) + '</b><small>' +
       [meet ? '모임 ' + esc(meet) : ''].filter(Boolean).join(' · ') + '</small>' +
-      (miss ? '<em>⏰ 지난주 목장 기도제목을 아직 안 올렸어요</em>' : '') + homeServeLine() + '</span><span class="hj-go">›</span></a>';
+      (miss ? '<em>⏰ 이번 주 목장 기도제목을 나눠 주세요</em>' : '') + homeServeLine() + '</span><span class="hj-go">›</span></a>';
   }
   function bulletinNews() {
     var b = BULLETINS[0];
@@ -723,7 +724,7 @@
     }).join('');
     // 홈 다시 짜기 (나연 2026-11-26): 목사님 한 줄 → 말씀(작게) → 오늘의 신앙 루틴 → 우리 목장 → 일정(2주) → 주보·소식
     var b = BULLETINS[0];
-    return homeStaff() + homeNotice() + homeBoard() +
+    return homeLive() + homeStaff() + homeNotice() + homeBoard() +
       // 말씀과 받은 은혜를 한 카드로 (나연 2026-11-26)
       (s ? '<div class="card hero sm hero-b"><a class="hero-main" href="#/sermons?v=' + s.videoId + '"><div class="thumb" style="background-image:url(' + thumb(s.videoId) + ')"><span class="play"></span></div>' +
         '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀' + (s.passage ? '<span class="hl-by">' + esc(s.passage) + '</span>' : '') + '</div><div class="h1 hl-one">' + esc(s.title) + '</div></a>' + homeJuboMini() + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
@@ -1268,6 +1269,16 @@
       .filter(function (p) { var k = p.uid || p.author; if (seen[k]) return false; seen[k] = 1; return true; });
   }
   function gpMineMe(group, wk) { return gpMineAll(group, wk).filter(function (p) { return p.mine; })[0] || null; }
+  function gpLast(group, wk) { return S.posts.filter(function (p) { return p.cat === 'gpray' && p.head !== 'mine' && p.group === group && p.week < wk && !p.hidden; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); })[0] || null; }
+  function gpPast(group, skip) {   // 지난 기도제목: 주마다 접어 둠 (목장방·목사님 화면 함께 씀, 나연 2026-12-22)
+    var by = {}; S.posts.forEach(function (p) { if (p.cat === 'gpray' && p.group === group && !p.hidden && p.week && skip.indexOf(p.week) < 0) (by[p.week] = by[p.week] || []).push(p); });
+    var wks = Object.keys(by).sort().reverse(); if (!wks.length) return '';
+    return '<details class="gp-past"><summary>📖 지난 기도제목 보기 · ' + wks.length + '주</summary>' + wks.map(function (w) {
+      var p = gpOf(group, w), last = p || by[w][0];
+      return '<details class="gp-week gp-wk"><summary>' + gpDay(last) + '에 나눈 기도제목</summary>' + gpList(p, gpMineAll(group, w)) + '</details>'; }).join('') + '</details>';
+  }
+  function gpFresh(group) { return S.posts.some(function (p) { return p.cat === 'gpray' && p.head !== 'mine' && p.group === group && !p.hidden && (p.week === gpWeek() || p.ts > Date.now() - 7 * 864e5); }); }   // 최근 7일 안에 목자님이 올렸는지
+  function gpDay(p) { var d = new Date(p.ts || p.week + 'T00:00:00'); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
   function gpRx(p) { return '<button type="button" class="rx gp-rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '" aria-label="기도했어요">🙏 ' + (p.reacted ? '기도했어요' : '기도하기') + (p.count ? ' · ' + p.count + '명' : '') + '</button>'; }
   function amLeaderOf(group) {
     if (!S.me || !S.me.approved) return false;
@@ -1303,7 +1314,7 @@
     gpSeed();
     var wk = gpWeek(), prev = gpPrevWeek(), lead = amLeaderOf(group);
     var cur = gpOf(group, wk), last = gpOf(group, prev);
-    var target = q && q.gpw === prev ? prev : wk;   // 알림을 누르고 들어오면 지난주 것 쓰기
+    var target = wk;   // 언제 쓰든 이번 주 것으로 (예전 알림의 gpw 도, 나연 2026-12-22)
     var editing = q && (q.gp === 'edit' || q.gpw);
     var mine = gpOf(group, target);
     var form = function () {
@@ -1317,6 +1328,10 @@
         '<button class="btn">🙏 기도제목 저장하기</button>' +
         (!CLOUD ? '<p class="sub" style="font-size:.74rem;margin:0">(시안) 실제 앱에서는 목자님만 이 칸이 보여요.</p>' : '') + '</form>';
     };
+    // 이번 주 것이 아직 없으면 가장 최근 것을 펼쳐 둠 (나연 2026-12-22)
+    var recent = cur ? null : S.posts.filter(function (p) { return p.cat === 'gpray' && p.head !== 'mine' && p.group === group && p.week < wk && !p.hidden; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); })[0] || null;
+    var rd = recent && new Date(recent.ts || recent.week + 'T00:00:00');
+    var recentHtml = recent ? '<div class="gp-done">🙏 ' + (rd.getMonth() + 1) + '월 ' + rd.getDate() + '일에 나눈 기도제목이에요</div>' + gpList(recent, gpMineAll(group, recent.week)) : '';
     var own = gpMineAll(group, wk), me = gpMineMe(group, wk), meName = S.me.name;
     // 내 기도제목 한 줄: 목원이 스스로 (목자님은 위 칸에서 함께)
     var given = me ? me.items[0].t : ((cur && cur.items || []).filter(function (x) { return x.n === meName; })[0] || {}).t || '';
@@ -1327,15 +1342,18 @@
     if (cur && !editing) {
       body = '<div class="gp-done">✓ ' + esc(cur.lead || cur.author || '목자') + ' 목자님이 올렸어요</div>' + gpList(cur, own) +
         (lead ? '<a class="btn small ghost" href="#/talk/group?gp=edit" style="margin-top:8px">고쳐 쓰기</a>' : '');
+    } else if (recent && !editing) {
+      body = (own.length ? '<div class="sub" style="font-weight:700">이번 주 새로 올라온 기도제목</div>' + gpList(null, own) + '<div style="height:12px"></div>' : '') + recentHtml +
+        (lead ? '<a class="btn" href="#/talk/group?gp=edit" style="margin-top:12px">✏️ 이번 주 기도제목 새로 쓰기</a>' : '');
     } else if (lead) {
       body = (cur ? '' : '<p class="sub" style="margin:0">목장 모임 때 이 칸을 열고 목원들 기도제목을 적어 주세요. 목원들이 목장방에서 함께 보며 서로를 위해 기도해요.</p>') + form() + (!cur && own.length ? '<div class="sub" style="font-weight:700;margin-top:12px">목원들이 적은 기도제목</div>' + gpList(null, own) : '');
     } else {
 body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 올라온 기도제목이 없어요. 먼저 한 줄 남겨 보세요. 서로를 위해 함께 기도해요.</p>';
     }
-    var remind = lead && !last && !editing ? '<a class="card gp-remind" href="#/talk/group?gpw=' + prev + '">⏰ <b>지난주(' + gpRange(prev) + ') 기도제목이 아직 없어요</b><span>지금 올리기 ›</span></a>' : '';
-    var past = S.posts.filter(function (p) { return p.cat === 'gpray' && p.group === group && p.week !== wk && !p.hidden; }).map(function (p) { return p.week; }).filter(function (w, i, l) { return l.indexOf(w) === i; }).sort().reverse();
-    return remind + '<div class="card gp-card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 이번 주 목장 기도제목</b><span class="sub">' + gpRange(target) + '</span></div>' + body + (editing ? '' : myForm) +
-      (past.length ? '<details class="gp-past"><summary>지난 기도제목 ' + past.length + '주</summary>' + past.map(function (w) { return '<div class="gp-week"><div class="sub" style="font-weight:700">' + gpRange(w) + '</div>' + gpList(gpOf(group, w), gpMineAll(group, w)) + '</div>'; }).join('') + '</details>' : '') + '</div>';
+    var remind = '';
+    var past = gpPast(group, [wk].concat(recent && !editing ? [recent.week] : []));
+    return remind + '<div class="card gp-card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 ' + (recent && !editing ? '우리' : '이번 주') + ' 목장 기도제목</b><span class="sub">' + (recent && !editing ? '' : gpRange(target)) + '</span></div>' + body + (editing ? '' : myForm) +
+      past + '</div>';
   }
   function bindGp() {
     var mf = $('#gpMine');
@@ -1378,7 +1396,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       var done = function () { toast('목장 기도제목을 저장했어요 🙏'); back(); };
       if (CLOUD) {
         f.querySelector('.btn').disabled = true;
-        var job = old && old.mine ? YG.removePost(old).then(function () { return YG.addPost(doc); }) : YG.addPost(doc);
+        var job = YG.addPost(doc).then(function () { return old && old.mine ? YG.removePost(old) : null; });
         put(job, '목장 기도제목을 저장했어요 🙏'); back(); return;
       }
       if (old) S.posts = S.posts.filter(function (x) { return x !== old; });
@@ -1391,35 +1409,45 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     if (!S.me || !S.me.approved || !S.me.group || !CLOUD) return;   // 시안에서는 알림이 계속 쌓이지 않게 끔
     if (['leader', 'admin', 'pastor'].indexOf(S.me.role) < 0) return;
     var prev = gpPrevWeek(); S.gpRemind = S.gpRemind || {};
-    if (gpOf(S.me.group, prev) || S.gpRemind[prev]) return;
+    if (gpFresh(S.me.group) || S.gpRemind[prev] || new Date().getDay() !== 0) return;
     S.gpRemind[prev] = 1; save();
-    receive({ kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '지난주(' + gpRange(prev) + ') ' + S.me.group + ' 기도제목이 아직 없어요. 눌러서 바로 올릴 수 있어요.', url: '#/talk/group?gpw=' + prev });
+    receive({ kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '이번 주 ' + S.me.group + ' 기도제목을 나눠 주세요. 눌러서 바로 올릴 수 있어요.', url: '#/talk/group?gp=edit' });
   }
   // 목사님·관리자: 목장별 현황
+  // 눌러 펼치지 않고 바로 읽히게: 날짜 고르기 → 올린 목장만 크게 → 안 올린 목장은 한 칸에 (나연 2026-12-22)
+  function gpWkOf(p) { return p.ts ? gpWeek(new Date(p.ts)) : p.week; }   // 실제로 올린 날의 주
+  function gpGroups() { return CLOUD ? (S.groups || []).map(function (g) { return { n: g.name, l: g.leader || '' }; }) : DEMO_GROUPS.map(function (g) { return { n: g.name, l: g.leader || '' }; }); }
+  function gpMiss() {   // 목자가 있는 목장 가운데 이번 주에 아직 안 올린 곳
+    var wk = gpWeek();
+    return gpGroups().filter(function (g) { return g.l && !S.posts.some(function (p) { return p.cat === 'gpray' && p.head !== 'mine' && p.group === g.n && !p.hidden && (p.week === wk || gpWkOf(p) === wk); }); });
+  }
   function adminGpray() {
     gpSeed();
-    var q = parse().q, wk = q.w === 'this' ? gpWeek() : gpPrevWeek();
-    var groups = CLOUD ? (S.groups || []).map(function (g) { return g.name; }) : DEMO_GROUPS.map(function (g) { return g.name; });
-    var leaderOf = function (n) { var g = CLOUD ? (S.groups || []).filter(function (x) { return x.name === n; })[0] : demoGroup(n); return g && g.leader || ''; };
-    var rows = groups.map(function (n) { return { n: n, p: gpOf(n, wk), own: gpMineAll(n, wk), leader: leaderOf(n) }; });
-    var miss = rows.filter(function (r) { return !r.p; });
-    return '<div class="card"><div class="sec-title" style="margin:0 0 6px"><b>🙏 목장 기도제목</b><span class="sub">' + gpRange(wk) + '</span></div>' +
-      '<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><a href="#/admin/gpray"' + (q.w === 'this' ? '' : ' class="on"') + '>지난주</a><a href="#/admin/gpray?w=this"' + (q.w === 'this' ? ' class="on"' : '') + '>이번 주</a></div>' +
-      '<div class="rd-stats"><div><b>' + (rows.length - miss.length) + '</b><span>목장 올림</span></div><div><b style="color:#c9502a">' + miss.length + '</b><span>아직 안 올림</span></div></div>' +
-      (miss.length ? '<button class="btn" data-gpnudge="' + wk + '" style="width:100%;margin-top:4px">⏰ 안 올린 ' + miss.length + '개 목장 목자님께 알림 보내기</button>' : '<p class="sub" style="text-align:center">모든 목장이 올렸어요 🙌</p>') + '</div>' +
-      rows.map(function (r) {
-        return r.p ? '<details class="card gp-admin"><summary><b>🏡 ' + esc(r.n) + '</b><span class="gp-ok">✓ 올림</span><small>' + esc(r.p.author || r.leader) + '</small></summary>' + gpList(r.p, r.own) + '</details>'
-          : r.own.length ? '<details class="card gp-admin miss"><summary><b>🏡 ' + esc(r.n) + '</b><span class="gp-no">목자님 아직</span><small>목원 ' + r.own.length + '명이 적음</small></summary>' + gpList(null, r.own) + '</details>'
-          : '<div class="card gp-admin miss"><b>🏡 ' + esc(r.n) + '</b><span class="gp-no">아직</span><small>목자 ' + esc(r.leader || '미정') + '</small></div>';
-      }).join('');
+    var all = S.posts.filter(function (p) { return p.cat === 'gpray' && !p.hidden; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    var wks = all.map(gpWkOf).filter(function (w, i, l) { return l.indexOf(w) === i; }).sort().reverse();
+    var q = parse().q, pick = wks.indexOf(q.w) >= 0 ? q.w : '';
+    var lab = function (w) { var d = new Date(w + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate(); };
+    var cards = gpGroups().map(function (g) {
+      var mine = all.filter(function (p) { return p.group === g.n; }); if (!mine.length) return null;
+      var w = pick || gpWkOf(mine[0]), inW = mine.filter(function (p) { return gpWkOf(p) === w; }); if (!inW.length) return null;
+      var main = inW.filter(function (p) { return p.head !== 'mine'; })[0] || (pick ? null : mine.filter(function (p) { return p.head !== 'mine'; })[0]) || null, seen = {};
+      var own = inW.filter(function (p) { if (p.head !== 'mine' || !(p.items || [])[0]) return false; var k = p.uid || p.author; if (seen[k]) return false; seen[k] = 1; return true; });
+      return { g: g, p: main, own: own, ts: inW[0].ts || 0, day: gpDay(main || inW[0]) };
+    }).filter(Boolean).sort(function (x, y) { return y.ts - x.ts; });
+    var miss = gpMiss();
+    return '<div class="gpa-top"><div class="h1">🙏 목장 기도제목</div>' +
+      (wks.length ? '<div class="chips gpa-wk"><a class="chip' + (pick ? '' : ' on') + '" href="#/admin/gpray">최근</a>' + wks.map(function (w) { return '<a class="chip' + (pick === w ? ' on' : '') + '" href="#/admin/gpray?w=' + w + '">' + lab(w) + ' 주일</a>'; }).join('') + '</div>' : '') + '</div>' +
+      (cards.length ? cards.map(function (c) { 
+        var who = {}; (c.p && c.p.items || []).forEach(function (x) { if (x.t) who[x.n] = 1; }); c.own.forEach(function (x) { who[x.author] = 1; }); var n = Object.keys(who).length;
+        return '<details class="card gpa" name="gpa"><summary class="gpa-h"><b>' + esc(c.g.n) + '</b><span>' + c.day + (n ? ' · ' + n + '명' : '') + '</span><i aria-hidden="true"></i></summary>' + gpList(c.p, c.own) + '</details>'; }).join('') : '<div class="card"><p class="sub" style="text-align:center;margin:0">아직 올라온 기도제목이 없어요.</p></div>') +
+      (pick ? '' : miss.length ? '<details class="card gpa-miss"><summary>이번 주 아직 안 올린 목장 <b>' + miss.length + '곳</b></summary><p>' + miss.map(function (g) { return esc(g.n); }).join(' · ') + '</p><button class="btn" data-gpnudge="' + gpWeek() + '">⏰ 목자님들께 알림 보내기</button></details>' : '<p class="sub" style="text-align:center">이번 주 모든 목장이 올렸어요 🙌</p>');
   }
   function bindGpAdmin() {
     document.querySelectorAll('[data-gpnudge]').forEach(function (b) {
       b.onclick = function () {
         var wk = b.dataset.gpnudge;
-        var groups = CLOUD ? (S.groups || []).map(function (g) { return g.name; }) : DEMO_GROUPS.map(function (g) { return g.name; });
-        var miss = groups.filter(function (n) { return !gpOf(n, wk); });
-        var msg = { kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '목자님, ' + gpRange(wk) + ' 목장 기도제목이 아직 없어요. 목원들이 함께 기도할 수 있게 눌러서 적어 주세요.', url: '#/talk/group?gpw=' + wk };
+        var miss = gpMiss().map(function (g) { return g.n; });
+        var msg = { kind: 'group', title: '목장 기도제목을 올려 주세요 🙏', body: '목자님, ' + gpRange(wk) + ' 목장 기도제목이 아직 없어요. 목원들이 함께 기도할 수 있게 눌러서 적어 주세요.', url: '#/talk/group?gp=edit' };
         if (CLOUD) { put(Promise.all(miss.map(function (n) { return YG.notice(msg, 'leader:' + n); })), miss.length + '개 목장 목자님께만 알림을 보냈어요'); return; }   // 목자님만 받음
         toast(miss.length + '개 목장 목자님께 알림을 보냈어요 (시안)');
       };
@@ -3108,7 +3136,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1221c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1222a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3154,6 +3182,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     ['sgroups', '👥', '소모임', '새신자반·목자학교·위원회·부서·주일학교 만들기, 담당자·식구 정하기', SG_READY || !CLOUD ? ['pastor', 'admin'] : []],   // 실제 서버는 소모임 규칙을 넣은 뒤에 SG_READY = true
     ['reports', '🚩', '나눔 관리', '신고된 글 확인 · 숨기기 · 지우기', ['pastor', 'admin']],
     ['gpray', '🙏', '목장 기도제목', '목장별로 올라온 중보기도 제목 · 안 올린 목장 알림', ['pastor', 'admin']],
+    ['live', '📺', '예배 생방송', '홈의 생방송 버튼 켜기 · 끄기', ['pastor', 'admin']],
     ['reading', '📖', '성경읽기 현황', '이번 주 함께 읽은 사람 수', ['pastor', 'admin', 'leader']],
     ['people', '👥', '교인 · 권한', '교인 목록, 비밀번호 다시 정하기, 권한(목사님)', ['pastor', 'admin']],   // 간사님도 (나연 2026-12-19)
   ];
@@ -3376,6 +3405,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       case 'reports': return adminReports();
       case 'reading': return adminReading();
       case 'gpray': return adminGpray();
+      case 'live': return adminLive();
       case 'people': return adminPeople();
       default: return adminHome();
     }
@@ -3472,6 +3502,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     }
   }
   function bindAdminAll() {
+    bindAdminLive();
     bindSgAdmin();
     bindGpAdmin();
     bindFamily();
@@ -3608,6 +3639,82 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
         (ph ? '<a class="btn small ghost fd-tel" href="tel:' + ph + '">📞 ' + esc(ph.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')) + '</a>' : '') + '</div>';
     }).join('') + '</div>' + (FIND.rows.length >= 20 ? '<p class="sub">20명까지 보여요. 이름을 더 적어 주세요.</p>' : '');
   }
+  // ---------- 예배 생방송 (목사님 의견 2026-12-22): 예배 시간이면 홈 맨 위에 버튼, 누르면 앱 안에서 교회 채널 생방송 ----------
+  // 시간은 유튜브 방송 기록(2026-11-22 ~ 12-22)으로 정함. [요일들(0=주일), 예배 시작, 끝(분), 이름, 안내]. 한국 시간 기준
+  var LV_CH = 'UCcIk9qVxhHSqUNX4VDgwkHQ', LV_PRE = 15;
+  var LV = [
+    [[2, 3, 4, 5], 330, 365, '새벽예배', '오전 5:30'],
+    [[0], 530, 605, '주일 1부 예배', '오전 8:50'],
+    [[0], 650, 740, '주일 2부 예배', '오전 10:50'],
+    [[3], 1170, 1270, '수요예배', '저녁 7:30'],
+    [[5], 1230, 1375, '금요성령집회', '저녁 8:30'],
+  ];
+  function lvKst() { return new Date(Date.now() + 9 * 36e5); }   // getUTC* 로 읽으면 한국 시각
+  function lvDay() { return lvKst().toISOString().slice(0, 10); }
+  function lvNow() {   // 지금 띄울 것: { st: 'soon'|'on', name, time } 또는 null
+    var c = S.live || {};
+    if (c.on > Date.now()) return { st: 'on', name: '예배', time: '' };   // 관리자가 직접 켬(성탄예배 같은 특별한 날)
+    if (c.off === lvDay()) return null;   // 관리자가 오늘은 끔
+    var d = lvKst(), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
+    var x = LV.filter(function (v) { return v[0].indexOf(w) >= 0 && m >= v[1] - LV_PRE && m < v[2]; })[0];
+    return x ? { st: m >= x[1] ? 'on' : 'soon', name: x[3], time: x[4] } : null;
+  }
+  function homeLive() {
+    var v = lvNow(); if (!v) return '';
+    return '<a class="lv ' + v.st + '" href="#/live"><span class="lv-ic"><i></i></span><span class="lv-tx"><small>' + (v.st === 'on' ? '지금 예배 중' : v.time + ' 시작') + '</small><b>' + (v.st === 'on' ? v.name + ' 생방송 보기' : v.name + ', 곧 시작해요') + '</b></span><span class="lv-go">›</span></a>';
+  }
+  function livePage() {
+    var v = lvNow(); renderTop({ back: '홈', title: '예배 생방송' });
+    return '<div class="player lv-pl" id="lvBox"></div>' +
+      '<div><div class="label" id="lvLab">' + (v ? (v.st === 'on' ? '지금 예배 중' : '예배 준비 중') : '예배 생방송') + '</div><div class="h1">' + (v ? v.name : '지금은 예배 시간이 아니에요') + '</div>' + (v && v.time ? '<div class="sub">' + v.time + ' · 본당</div>' : '') + '</div>' +
+      '<div class="lv-btns"><a class="btn" href="#/news?tab=jubo">📰 주보 보기</a><button type="button" class="btn ghost" id="lvRe">🔄 화면이 안 나오면 다시 불러오기</button></div>' +
+      '<div class="card lv-tip"><b>크게 보고 싶으시면</b><p>영상 오른쪽 아래 네모(⛶)를 누르고 휴대폰을 옆으로 눕혀 주세요.</p></div>' +
+      (v ? '' : '<div class="card"><b>생방송 하는 예배</b>' + LV.map(function (x) { return '<div class="lv-row"><span>' + x[3] + '</span><span>' + (x[0].length > 1 ? '화~금 ' : WEEK[x[0][0]] + ' ') + x[4] + '</span></div>'; }).join('') + '</div>') +
+      '<a class="sub" style="text-align:center;display:block" href="https://www.youtube.com/channel/' + LV_CH + '/live" target="_blank" rel="noopener">그래도 안 나오면 유튜브에서 열기 ›</a>';
+  }
+  var LV_RE = 0;
+  function lvLoad() {   // 교회 채널에서 지금 하는 생방송을 자동으로 찾아 틂
+    clearTimeout(LV_RE);
+    var box = $('#lvBox'); if (!box) return;
+    box.innerHTML = '<iframe id="lvFrame" src="https://www.youtube.com/embed/live_stream?channel=' + LV_CH + '&autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" title="예배 생방송" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+    var f = $('#lvFrame'); f.onload = function () { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'lv' }), 'https://www.youtube.com'); };
+  }
+  function lvWait() {   // 아직 방송이 안 켜졌으면 안내하고 20초마다 다시 찾음
+    var box = $('#lvBox'), v = lvNow(); if (!box) return;
+    box.innerHTML = '<div class="lv-wait"><b>' + (v ? '방송을 기다리고 있어요' : '지금은 생방송이 없어요') + '</b><span>' + (v ? '시작되면 저절로 나와요. 이 화면을 그대로 두세요.' : '예배 시간에 다시 들어와 주세요.') + '</span></div>';
+    clearTimeout(LV_RE); if (v) LV_RE = setTimeout(lvLoad, 20000);
+  }
+  function bindLive() { if (lvNow()) lvLoad(); else lvWait(); $('#lvRe').onclick = lvLoad; }
+  window.addEventListener('message', function (e) {
+    var f = $('#lvFrame'); if (!f || e.origin !== 'https://www.youtube.com' || e.source !== f.contentWindow) return;
+    var d = null; try { d = JSON.parse(e.data); } catch (x) { return; }
+    if (d && d.event === 'onError') lvWait();
+  });
+  var LV_LAST = '';
+  setInterval(function () {   // 예배 시간이 되거나 끝나면 홈 버튼을 바꿈 (보고 있는 생방송은 건드리지 않음)
+    if (!S.me || !S.me.approved) return;
+    var v = lvNow(), k = v ? v.st + v.name : ''; if (k === LV_LAST) return; LV_LAST = k;
+    var p = parse().parts[0] || 'home', old = $('#view .lv');
+    if (p === 'home') { if (old) old.remove(); if (v) $('#view').insertAdjacentHTML('afterbegin', homeLive()); }
+    else if (p === 'live' && v && !$('#lvFrame')) route();
+  }, 15000);
+  function adminLive() {
+    renderTop({ back: '관리', white: true });
+    var c = S.live || {}, on = c.on > Date.now(), off = !on && c.off === lvDay(), v = lvNow();
+    return '<div class="card"><div class="h2">📺 예배 생방송 버튼</div><p style="margin:6px 0 12px"><b>지금: ' + (on ? '직접 켜 두었어요 (' + new Date(c.on + 9 * 36e5).toISOString().slice(11, 16) + '까지)' : off ? '오늘은 꺼 두었어요' : v ? '「' + v.name + '」 버튼이 떠 있어요' : '예배 시간이 되면 저절로 떠요') + '</b></p>' +
+      (on ? '<button class="btn ghost" data-live="auto">직접 켠 버튼 끄기</button>'
+        : (off ? '<button class="btn" data-live="auto">오늘 버튼 다시 켜기</button>' : '<button class="btn ghost" data-live="off">오늘은 방송이 없어요 (오늘 버튼 끄기)</button>') +
+          '<button class="btn" style="margin-top:10px" data-live="on">지금 바로 버튼 켜기 (3시간)</button>') +
+      '<p class="sub" style="margin-top:10px">성탄예배처럼 평소와 다른 시간에 방송할 때 「지금 바로 버튼 켜기」를 눌러 주세요. 방송은 평소처럼 유튜브에서 「공개」로 하시면 돼요.</p></div>' +
+      '<div class="card"><div class="h2">저절로 뜨는 시간</div>' + LV.map(function (x) { return '<div class="lv-row"><span>' + x[3] + '</span><span>' + (x[0].length > 1 ? '화~금 ' : WEEK[x[0][0]] + ' ') + x[4] + '</span></div>'; }).join('') + '<p class="sub" style="margin-top:8px">시작 ' + LV_PRE + '분 전부터 「곧 시작해요」가 떠요.</p></div>';
+  }
+  function bindAdminLive() {
+    document.querySelectorAll('[data-live]').forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.live, v = { off: k === 'off' ? lvDay() : '', on: k === 'on' ? Date.now() + 3 * 36e5 : 0 }, msg = k === 'off' ? '오늘은 버튼을 껐어요' : k === 'on' ? '생방송 버튼을 켰어요' : '평소대로 바꿨어요';
+      b.disabled = true;
+      if (CLOUD) put(YG.setLive(v), msg); else { S.live = v; save(); toast(msg); route(); }
+    }; });
+  }
   function findPage() {
     renderTop({ back: '교인 찾기' });
     var staff = S.me && ['admin', 'pastor'].indexOf(S.me.role) >= 0;
@@ -3651,6 +3758,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       case 'visit': tab = 4; html = visit(); break;
       case 'newcomer': tab = 4; html = newcomer(); after = bindNewcomer; break;
       case 'pin': tab = -1; html = pinPage(); after = bindPin; break;   // 비밀번호 바꾸기 (2026-11-29)
+      case 'live': tab = 1; html = livePage(); after = bindLive; break;   // 예배 생방송 (2026-12-22)
       case 'find': tab = -1; html = findPage(); after = bindFind; break;   // 교인 찾기 (2026-12-21)
       case 'alerts': tab = -1; html = alerts(); after = bindAlerts; break;
       case 'routine': tab = 0; html = routinePage(); break;   // 나의 신앙 기록 (2026-12-05)
@@ -3714,6 +3822,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var waiting = false;
     var typing = function () { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#view').contains(a) && (a.value || '').length > 0; };
     var redraw = function () {
+      if (parse().parts[0] === 'live' && $('#lvFrame')) return;   // 생방송을 보는 중에는 다시 그리지 않음(영상이 끊김)
       if (typing()) { if (!waiting) { waiting = true; document.addEventListener('focusout', function f() { document.removeEventListener('focusout', f); waiting = false; setTimeout(redraw, 0); }); } return; }
       route();
     };
