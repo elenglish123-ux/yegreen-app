@@ -3136,7 +3136,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1222a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1222b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3651,13 +3651,22 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   ];
   function lvKst() { return new Date(Date.now() + 9 * 36e5); }   // getUTC* 로 읽으면 한국 시각
   function lvDay() { return lvKst().toISOString().slice(0, 10); }
-  function lvNow() {   // 지금 띄울 것: { st: 'soon'|'on', name, time } 또는 null
-    var c = S.live || {};
-    if (c.on > Date.now()) return { st: 'on', name: '예배', time: '' };   // 관리자가 직접 켬(성탄예배 같은 특별한 날)
-    if (c.off === lvDay()) return null;   // 관리자가 오늘은 끔
+  function lvYt() {   // 서버가 2분마다 본 유튜브 상태. 못 읽었거나 오래됐으면 null → 정해진 시간표로
+    var y = S.liveYt; if (!y || !y.ok || Date.now() - y.at > 2.5 * 36e5) return null;
+    return { vid: y.vid && Date.now() - y.since < 8 * 36e5 ? y.vid : '', title: y.title, embed: y.embed !== false };
+  }
+  function lvSched(before, after) {   // 지금 시간의 예배
     var d = lvKst(), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
-    var x = LV.filter(function (v) { return v[0].indexOf(w) >= 0 && m >= v[1] - LV_PRE && m < v[2]; })[0];
+    var x = LV.filter(function (v) { return v[0].indexOf(w) >= 0 && m >= v[1] - before && m < (after == null ? v[2] : v[1] + after); })[0];
     return x ? { st: m >= x[1] ? 'on' : 'soon', name: x[3], time: x[4] } : null;
+  }
+  function lvNow() {   // 지금 띄울 것: { st: 'soon'|'on', name, time, vid } 또는 null
+    var c = S.live || {}, y = lvYt(), x;
+    if (c.on > Date.now()) return { st: 'on', name: '예배', time: '', vid: y && y.vid || '' };   // 관리자가 직접 켬
+    if (c.off === lvDay()) return null;   // 관리자가 오늘은 끔
+    if (!y) return lvSched(LV_PRE);
+    if (y.vid) { x = lvSched(30) || { name: '예배', time: '' }; return { st: 'on', name: x.name, time: x.time, vid: y.vid, title: y.title, embed: y.embed }; }   // 유튜브가 방송 중
+    x = lvSched(LV_PRE, 10); if (x) x.st = 'soon'; return x;   // 아직 방송 전: 시작 10분 뒤까지만 「곧 시작해요」
   }
   function homeLive() {
     var v = lvNow(); if (!v) return '';
@@ -3666,7 +3675,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   function livePage() {
     var v = lvNow(); renderTop({ back: '홈', title: '예배 생방송' });
     return '<div class="player lv-pl" id="lvBox"></div>' +
-      '<div><div class="label" id="lvLab">' + (v ? (v.st === 'on' ? '지금 예배 중' : '예배 준비 중') : '예배 생방송') + '</div><div class="h1">' + (v ? v.name : '지금은 예배 시간이 아니에요') + '</div>' + (v && v.time ? '<div class="sub">' + v.time + ' · 본당</div>' : '') + '</div>' +
+      '<div><div class="label" id="lvLab">' + (v ? (v.st === 'on' ? '지금 예배 중' : '예배 준비 중') : '예배 생방송') + '</div><div class="h1">' + (v ? v.name : '지금은 예배 시간이 아니에요') + '</div>' + (v && v.title ? '<div class="sub">' + esc(v.title) + '</div>' : v && v.time ? '<div class="sub">' + v.time + ' · 본당</div>' : '') + '</div>' +
       '<div class="lv-btns"><a class="btn" href="#/news?tab=jubo">📰 주보 보기</a><button type="button" class="btn ghost" id="lvRe">🔄 화면이 안 나오면 다시 불러오기</button></div>' +
       '<div class="card lv-tip"><b>크게 보고 싶으시면</b><p>영상 오른쪽 아래 네모(⛶)를 누르고 휴대폰을 옆으로 눕혀 주세요.</p></div>' +
       (v ? '' : '<div class="card"><b>생방송 하는 예배</b>' + LV.map(function (x) { return '<div class="lv-row"><span>' + x[3] + '</span><span>' + (x[0].length > 1 ? '화~금 ' : WEEK[x[0][0]] + ' ') + x[4] + '</span></div>'; }).join('') + '</div>') +
@@ -3676,7 +3685,9 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   function lvLoad() {   // 교회 채널에서 지금 하는 생방송을 자동으로 찾아 틂
     clearTimeout(LV_RE);
     var box = $('#lvBox'); if (!box) return;
-    box.innerHTML = '<iframe id="lvFrame" src="https://www.youtube.com/embed/live_stream?channel=' + LV_CH + '&autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" title="예배 생방송" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+    var v = lvNow(), id = v && v.vid;
+    if (id && v.embed === false) { box.innerHTML = '<div class="lv-wait"><b>유튜브에서만 볼 수 있어요</b><a class="btn small" href="https://www.youtube.com/watch?v=' + esc(id) + '" target="_blank" rel="noopener" style="width:auto">유튜브에서 보기</a></div>'; return; }
+    box.innerHTML = '<iframe id="lvFrame" src="https://www.youtube.com/embed/' + (id ? encodeURIComponent(id) + '?' : 'live_stream?channel=' + LV_CH + '&') + 'autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" title="예배 생방송" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
     var f = $('#lvFrame'); f.onload = function () { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'lv' }), 'https://www.youtube.com'); };
   }
   function lvWait() {   // 아직 방송이 안 켜졌으면 안내하고 20초마다 다시 찾음
@@ -3693,7 +3704,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   var LV_LAST = '';
   setInterval(function () {   // 예배 시간이 되거나 끝나면 홈 버튼을 바꿈 (보고 있는 생방송은 건드리지 않음)
     if (!S.me || !S.me.approved) return;
-    var v = lvNow(), k = v ? v.st + v.name : ''; if (k === LV_LAST) return; LV_LAST = k;
+    var v = lvNow(), k = v ? v.st + v.name + (v.vid || '') : ''; if (k === LV_LAST) return; LV_LAST = k;
     var p = parse().parts[0] || 'home', old = $('#view .lv');
     if (p === 'home') { if (old) old.remove(); if (v) $('#view').insertAdjacentHTML('afterbegin', homeLive()); }
     else if (p === 'live' && v && !$('#lvFrame')) route();
@@ -3701,11 +3712,11 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   function adminLive() {
     renderTop({ back: '관리', white: true });
     var c = S.live || {}, on = c.on > Date.now(), off = !on && c.off === lvDay(), v = lvNow();
-    return '<div class="card"><div class="h2">📺 예배 생방송 버튼</div><p style="margin:6px 0 12px"><b>지금: ' + (on ? '직접 켜 두었어요 (' + new Date(c.on + 9 * 36e5).toISOString().slice(11, 16) + '까지)' : off ? '오늘은 꺼 두었어요' : v ? '「' + v.name + '」 버튼이 떠 있어요' : '예배 시간이 되면 저절로 떠요') + '</b></p>' +
+    return '<div class="card"><div class="h2">📺 예배 생방송 버튼</div><p style="margin:6px 0 12px"><b>지금: ' + (on ? '직접 켜 두었어요 (' + new Date(c.on + 9 * 36e5).toISOString().slice(11, 16) + '까지)' : off ? '오늘은 꺼 두었어요' : v ? '「' + v.name + '」 버튼이 떠 있어요' : lvYt() ? '유튜브 방송이 시작되면 저절로 떠요' : '예배 시간이 되면 저절로 떠요') + '</b></p>' +
       (on ? '<button class="btn ghost" data-live="auto">직접 켠 버튼 끄기</button>'
         : (off ? '<button class="btn" data-live="auto">오늘 버튼 다시 켜기</button>' : '<button class="btn ghost" data-live="off">오늘은 방송이 없어요 (오늘 버튼 끄기)</button>') +
           '<button class="btn" style="margin-top:10px" data-live="on">지금 바로 버튼 켜기 (3시간)</button>') +
-      '<p class="sub" style="margin-top:10px">성탄예배처럼 평소와 다른 시간에 방송할 때 「지금 바로 버튼 켜기」를 눌러 주세요. 방송은 평소처럼 유튜브에서 「공개」로 하시면 돼요.</p></div>' +
+      '<p class="sub" style="margin-top:10px">' + (lvYt() ? '유튜브 방송을 켜면 몇 분 안에 버튼이 저절로 뜨고, 끝나면 저절로 사라져요. 성탄예배 같은 날도 누르실 필요가 없어요. 방송은 「공개」로 해 주세요.' : '성탄예배처럼 평소와 다른 시간에 방송할 때 「지금 바로 버튼 켜기」를 눌러 주세요. 방송은 평소처럼 유튜브에서 「공개」로 하시면 돼요.') + '</p></div>' +
       '<div class="card"><div class="h2">저절로 뜨는 시간</div>' + LV.map(function (x) { return '<div class="lv-row"><span>' + x[3] + '</span><span>' + (x[0].length > 1 ? '화~금 ' : WEEK[x[0][0]] + ' ') + x[4] + '</span></div>'; }).join('') + '<p class="sub" style="margin-top:8px">시작 ' + LV_PRE + '분 전부터 「곧 시작해요」가 떠요.</p></div>';
   }
   function bindAdminLive() {

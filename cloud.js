@@ -308,6 +308,7 @@
     else if (sgs.length) { sub('lessons', 'lessons', [['sg', 'in', sgs]]); sub('answers', 'answers', [['sg', 'in', sgs]]); sub('postsSg', 'posts', [['scope', '==', 'sg'], ['group', 'in', sgs]]); }
     sub('reads', 'reads', []);
     subDoc('settings', 'settings', 'app');
+    subDoc('liveYt', 'settings', 'live');   // 유튜브 방송 중인지 (서버가 적음)
     if (isStaff()) { sub('notices', 'notices', []); sub('members', 'members', []); sub('newcomers', 'newcomers', []); sub('phones', 'memberPhones', []); }   // 가입 번호: 목사님·간사님만 (2026-12-19)
     else {
       // 「목자님만」 알림은 to = 'leader:목장이름' (2026-11-25)
@@ -394,6 +395,7 @@
     S.groupMembers = S.people.filter(function (p) { return member.group && p.group === member.group; }).map(function (p) { return { name: p.name, role: p.role }; });
     S.reads = {}; (cache.reads || []).forEach(function (r) { S.reads[r.id] = Math.max(0, r.n || 0); });
     S.juboOpen = !(cache.settings && cache.settings.juboOpen === false);
+    var yt = cache.liveYt; S.liveYt = yt ? { ok: yt.ok === true, vid: /^[\w-]{11}$/.test(yt.vid || '') ? yt.vid : '', title: String(yt.title || ''), embed: yt.embed, since: Number(yt.since) || 0, at: Number(yt.at) || 0 } : null;
     var lv = cache.settings && cache.settings.live || {}; S.live = { on: Number(lv.on) || 0, off: String(lv.off || '') };   // 예배 생방송 버튼 (2026-12-22)
     S.newcomers = (cache.newcomers || []).slice().sort(byTs);
     // 알림함: 가입한 뒤에 온 교회 알림만, 읽음 표시는 이 기기에
