@@ -210,7 +210,7 @@
     navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_KEY) }); });
     }).then(function (s) {
-      var j = s.toJSON(), mark = (YG.myUid && YG.myUid()) + '|' + j.endpoint;
+      var j = s.toJSON(), mark = (YG.myUid && YG.myUid()) + '|' + j.endpoint + '|' + dayKey(new Date());
       if (localStorage.getItem('yg-push') === mark) { pushInfo = '등록됨'; return; }   // 이미 저장한 기기
       return YG.savePush(j).then(function () { localStorage.setItem('yg-push', mark); pushInfo = '등록됨'; if (force) toast('이 휴대폰을 알림 받는 기기로 등록했어요.'); });
     }).catch(function (e) { pushDone = false; pushInfo = '등록하지 못했어요. 잠시 뒤 다시 눌러 주세요'; if (force) toast(pushInfo); console.warn('[알림]', e); });
@@ -222,7 +222,7 @@
     Notification.requestPermission().then(function (r) {
       toast(r === 'granted' ? '휴대폰 알림을 켰어요.' : '휴대폰 알림이 꺼져 있어요. 앱 안 알림함으로는 받을 수 있어요.');
       if (r === 'granted') { pushDone = false; pushSubscribe(); }
-      if ($('#view') && /^#\/alerts/.test(location.hash)) route();
+      if ($('#view') && /^#\/alerts|^#?\/?$/.test(location.hash)) route();
     });
   }
 
@@ -356,6 +356,15 @@
       (go ? '<a class="btn" href="' + esc(n.url) + '">' + go + '</a>' : '') +
       (older ? '<div class="sec-title"><b>이전 공지</b></div><a class="card nt-item" href="#/notices/' + esc(older.id) + '"><span class="nt-tx"><b>' + esc(older.title) + '</b><small>' + esc(older.body) + '</small></span><span class="bd-go">›</span></a>' : '') +
       '<a class="btn ghost" href="#/notices">지난 공지 모두 보기</a>';
+  }
+  // 휴대폰 알림이 아직 안 되는 분께만 홈 맨 위에 보임. 켜지면 저절로 사라지고, × 로 닫으면 3일 뒤 다시 (나연 2026-12-26)
+  function homePush() {
+    if (!CLOUD || !S.me || !S.me.approved || Date.now() - (S.pushHide || 0) < 3 * 864e5) return '';
+    var ios = isIOS() && !isStandalone(), pm = 'Notification' in window ? Notification.permission : '';
+    if (!ios && !pushReady()) return '';
+    if (!ios && pm === 'granted' && !/못했어요/.test(pushInfo)) return '';
+    var t = ios ? ['교회 소식 알림을 받으려면 앱을 홈 화면에 추가해 주세요', '방법 보기'] : pm === 'denied' ? ['휴대폰 알림이 차단되어 있어요', '다시 켜는 방법 보기'] : pm === 'granted' ? ['휴대폰 알림이 아직 등록되지 않았어요', '눌러서 등록하기'] : ['휴대폰 알림이 꺼져 있어요', '눌러서 알림 켜기'];
+    return '<div class="card home-push"><button type="button" data-hpush="' + (ios || pm === 'denied' ? 'how' : pm === 'granted' ? 're' : 'ask') + '"><span class="hn-ic">🔔</span><span class="hn-tx"><b>' + t[0] + '</b><small>켜 두시면 앱을 닫아도 교회 공지가 와요.</small><em>' + t[1] + ' ›</em></span></button><button type="button" class="hn-x" data-hpushx aria-label="닫기">×</button></div>';
   }
   function homeNotice() {   // 홈 맨 위: 가장 최근 전체 공지 (나연 2026-11-26), × 로 닫으면 그 공지는 다시 안 뜸
     if (!S.me || !S.me.approved) return '';
@@ -660,6 +669,9 @@
     document.querySelectorAll('[data-rcdel]').forEach(function (b) { b.onclick = function () { var id = b.dataset.rcdel; S.customRoutines = (S.customRoutines || []).filter(function (c) { return c.id !== id; }); S.routine = myRoutine().filter(function (k) { return k !== id; }); if (S.routine.length < 2) S.routine = null; save(); route(); }; });
     document.querySelectorAll('[data-rck]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); routineCheck(a.dataset.rck); }; });
     var rd = $('[data-rdone]'); if (rd) rd.onclick = function () { S.routineEdit = false; save(); route(); };
+    var hp = $('[data-hpush]'), hpx = $('[data-hpushx]');
+    if (hp) hp.onclick = function () { var k = hp.dataset.hpush; if (k === 'how') location.hash = '#/alerts'; else if (k === 'ask') askPermission(); else { pushSubscribe(true); setTimeout(function () { if (/^#?\/?$/.test(location.hash)) route(); }, 2500); } };
+    if (hpx) hpx.onclick = function () { S.pushHide = Date.now(); save(); route(); };
     document.querySelectorAll('[data-nhide]').forEach(function (x) { x.onclick = function () { S.noticeHidden = S.noticeHidden || {}; S.noticeHidden[x.dataset.nhide] = 1; save(); route(); }; });
     var b = $('[data-readdone]');
     if (b) b.onclick = function () { if (toggleRead(dayKey(new Date()))) toast('오늘 성경읽기를 마쳤어요 📖'); };
@@ -754,7 +766,7 @@
     }).join('');
     // 홈 다시 짜기 (나연 2026-11-26): 목사님 한 줄 → 말씀(작게) → 오늘의 신앙 루틴 → 우리 목장 → 일정(2주) → 주보·소식
     var b = BULLETINS[0];
-    return homeLive() + homeStaff() + homeNotice() + homeBoard() +
+    return homeLive() + homePush() + homeStaff() + homeNotice() + homeBoard() +
       // 말씀과 받은 은혜를 한 카드로 (나연 2026-11-26)
       (s ? '<div class="card hero sm hero-b"><a class="hero-main" href="#/sermons?v=' + s.videoId + '"><div class="thumb" style="background-image:url(' + thumb(s.videoId) + ')"><span class="play"></span></div>' +
         '</a><div class="hero-row"><a class="txt" href="#/sermons?v=' + s.videoId + '"><div class="label">이번 주 말씀' + (s.passage ? '<span class="hl-by">' + esc(s.passage) + '</span>' : '') + '</div><div class="h1 hl-one">' + esc(s.title) + '</div></a>' + homeJuboMini() + '</div>' + homeGracePeek(s) + '</div>' : '') +   // 제목 옆 빈 곳에 은혜 나누기 + 아래 미리보기 (나연 2026-11-26)
@@ -3180,7 +3192,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226d <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
