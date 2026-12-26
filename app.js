@@ -865,8 +865,11 @@
       { id: 'gs2', cat: 'grace', vid: s.videoId, scope: 'all', author: '한사랑', text: '감사가 환경이 아니라 하나님을 바라보는 데서 나온다는 말씀이 좋았어요. 적용: 매일 밤 감사 세 줄 쓰기!', at: '2일 전', count: 5, reacted: false, comments: [] });
     save();
   }
+  // 주일설교 영상인지: 나눔 질문은 주일설교에만, 새벽·성경공부·금요철야는 「이 말씀으로 받은 은혜」 (나연 2026-12-26)
+  function isSunday(cur) { return (MEDIA.sunday || []).some(function (x) { return x.videoId === cur.videoId; }); }
   function graceBox(cur) {
-    if (!S.me || !S.me.approved) return '<a class="card grace-box" href="#/talk" style="display:block"><b>💬 이 설교로 받은 은혜</b><p class="sub" style="margin:4px 0 0">교인 등록을 하면 은혜를 나누고 다른 분들 나눔도 볼 수 있어요 ›</p></a>';
+    var gw = isSunday(cur) ? '이 설교로' : '이 말씀으로';
+    if (!S.me || !S.me.approved) return '<a class="card grace-box" href="#/talk" style="display:block"><b>💬 ' + gw + ' 받은 은혜</b><p class="sub" style="margin:4px 0 0">교인 등록을 하면 은혜를 나누고 다른 분들 나눔도 볼 수 있어요 ›</p></a>';
     graceSeed();
     var list = graces().filter(function (x) { return x.vid === cur.videoId; }).map(function (x) { return { id: x.id, local: true, mine: true, text: x.text, at: x.at, scope: 'me', count: 0 }; })
       .concat(S.posts.filter(function (p) { return p.cat === 'grace' && p.vid === cur.videoId && !p.hidden && canSee(p); }).map(function (p) { return { id: p.id, mine: !!p.mine, text: p.text, at: p.at, scope: p.scope, author: p.author, count: p.count || 0, reacted: !!p.reacted }; }));
@@ -877,9 +880,9 @@
         (x.mine ? '<button class="btn small ghost" data-gdel="' + x.id + '"' + (x.local ? ' data-local="1"' : '') + ' style="flex:0 0 auto">지우기</button>' : '') + '</div></div>';
     }).join('');
     var ppl = {}; list.forEach(function (x) { ppl[x.author || x.id] = 1; });   // 은혜 칸은 접어 두고 한 줄로 (나연 2026-11-26), 홈 「나누기」로 오면 펼침
-    return '<details class="card grace-box" data-gvid="' + esc(cur.videoId) + '"' + (/[?&]g=1/.test(location.hash) || S.graceOpen === cur.videoId ? ' open' : '') + '><summary class="gb-sum"><b>💬 이 설교로 받은 은혜</b><span>' + Object.keys(ppl).length + '명 · 나누기 ›</span></summary>' +
+    return '<details class="card grace-box" data-gvid="' + esc(cur.videoId) + '"' + (/[?&]g=1/.test(location.hash) || S.graceOpen === cur.videoId ? ' open' : '') + '><summary class="gb-sum"><b>💬 ' + gw + ' 받은 은혜</b><span>' + Object.keys(ppl).length + '명 · 나누기 ›</span></summary>' +
       '<form id="grForm" style="display:flex;flex-direction:column;gap:8px">' +
-        '<textarea name="t" rows="3" maxlength="1000" required placeholder="이 설교로 받은 은혜와 이번 주 적용을 나눠 주세요."></textarea>' +
+        '<textarea name="t" rows="3" maxlength="1000" required placeholder="' + gw + ' 받은 은혜와 이번 주 적용을 나눠 주세요."></textarea>' +
         '<div class="chips" id="grPick" style="margin:0;flex-wrap:wrap;overflow:visible">' + WSCOPES.map(function (s) { return '<button type="button" class="chip' + (s[0] === 'all' ? ' on' : '') + '" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
         '<button class="btn">은혜 나누기</button></form>' +
       (items ? '<div class="gr-list">' + items + '</div>' : '<p class="sub" style="text-align:center;margin:12px 0 2px">아직 나눈 은혜가 없어요. 첫 은혜를 나눠 주세요 🙏</p>') + '</details>';
@@ -951,6 +954,7 @@
   }
   // 말씀 화면: 은혜 칸 아래 「설교 요약 및 나눔 질문」, 이번 주 주보가 없으면 2주 안 이전 주보
   function qaBox(cur) {
+    if (!isSunday(cur)) return '';
     var b = bulletinFor(cur); if (!b || !S.me || !S.me.approved) return '';
     var P = qaParts(b), wk = 'w' + b.date;
     var list = S.posts.filter(function (p) { return p.cat === 'qa' && p.vid === wk && !p.hidden && canSee(p); });
@@ -3192,7 +3196,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226d <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226e <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
