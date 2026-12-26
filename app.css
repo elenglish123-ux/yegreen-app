@@ -922,3 +922,9 @@ a[data-nid] > div > .sub:nth-child(2) { display: -webkit-box; -webkit-line-clamp
 .lv-wait{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:6px;background:var(--green-d)}.lv-wait b{font-size:1.3rem}
 .lv-btns{display:grid;gap:10px}.lv-tip p{margin:4px 0 0}
 .lv-wait span{padding:0 16px;text-align:center;font-size:.95rem}.lv-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eeeae1}.lv-row:last-of-type{border:0}
+
+/* 섬김 알림 화면 (2026-12-26) */
+.sv-top { background: #fbf6ea; } .sv-day { font-weight: 800; color: #7a5a14; } .sv-day em { font-style: normal; font-size: .8rem; background: #a07d2c; color: #fff; border-radius: 10px; padding: 2px 9px; margin-left: 4px; }
+.sv-job { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 6px; font-size: 1.6rem; font-weight: 800; }
+.sv-row { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .sv-row:first-of-type { margin-top: 8px; } .sv-row b { flex: 0 0 84px; } .sv-row strong { color: var(--green-d); }
+.sv-next { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .sv-next span { color: var(--muted); }

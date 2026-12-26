@@ -334,7 +334,7 @@
     return l.filter(function (n) { return !/tab=jubo/.test(n.url || ''); });   // 「주보가 올라왔어요」는 지난 주보에서 봄
   }
   // 특별히 정해 둔 화면(주보·설교·목장방·교우 동정)이 있으면 그리로, 아니면 공지 글로
-  function noticeUrl(n) { return n.id && ['', '#/', '#/news', '#/worship'].indexOf(n.url || '') >= 0 && (n.kind === 'notice' || n.kind === 'event') ? '#/notices/' + n.id : n.url || '#/news'; }
+  function noticeUrl(n) { var sv = /^serve_(\d{4}-\d\d-\d\d)_/.exec(n.id || ''); if (sv) return '#/serve/' + sv[1]; return n.id && ['', '#/', '#/news', '#/worship'].indexOf(n.url || '') >= 0 && (n.kind === 'notice' || n.kind === 'event') ? '#/notices/' + n.id : n.url || '#/news'; }
   function noticeUnread() { return noticeAll().filter(function (n) { return !n.read && Date.now() - n.ts < 14 * 864e5; }).length; }
   function noticeBody() {
     var mon = '', l = noticeAll();
@@ -1540,6 +1540,26 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       '<table class="serve-t"><tr><th>주일</th><th>청소</th><th>식사·설거지</th></tr>' +
       weeks.map(function (w) { var n = daysTo(w.day); return '<tr' + (n <= 6 ? ' class="now"' : '') + '><th>' + md(w.day).replace('월 ', '/').replace('일', '') + (n <= 6 ? '<small>이번 주</small>' : '') + '</th><td>' + cell(w.s.c) + '</td><td>' + cell(w.s.m) + '</td></tr>'; }).join('') +
       '</table>' + (mine ? '<p class="sub" style="font-size:.74rem;margin-top:6px">굵은 글씨가 우리 목장이에요.</p>' : '') + '</details>';
+  }
+  // 섬김 알림을 누르면 열리는 화면 (나연 2026-12-26): 언제·무엇을·누구와. 내용은 주보 섬김 안내에서
+  function servePage(day) {
+    renderTop({ back: '뒤로', title: '우리 목장 섬김' });
+    var g = S.me.group, mine = gKey(g), s = null;
+    if (/^\d{4}-\d\d-\d\d$/.test(day || '')) BULLETINS.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).some(function (b) {
+      return (b.serve || []).some(function (x, i) { var t = new Date(b.date + 'T00:00:00'); t.setDate(t.getDate() + 7 * i); if (dayKey(t) === day) { s = x; return true; } });
+    });
+    var rows = !s ? [] : SERVE_ROWS.map(function (r) { return [r[1], String(s[r[0]] || '').split(/\n|,|·/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '섬김이'; })]; }).filter(function (r) { return r[1].length; });
+    var jobs = rows.filter(function (r) { return mine && r[1].some(function (x) { return gKey(x) === mine; }); }).map(function (r) { return r[0]; });
+    var foot = '<a class="btn" href="#/talk/group">🏠 우리 목장방 가기</a>' + serveTable(g);
+    if (!rows.length) return '<div class="card"><div class="h2">이 날의 섬김 안내를 찾을 수 없어요</div><p class="sub" style="margin-top:6px">주보 섬김 안내가 바뀌었을 수 있어요.</p></div>' + foot;
+    var n = daysTo(day), when = n < 0 ? '지난 섬김' : n === 0 ? '오늘' : n === 1 ? '내일' : n <= 6 ? '이번 주일' : 'D-' + n;
+    var next = serveDuties(g).filter(function (x) { return x.day > day; })[0];
+    return '<div class="card sv-top"><div class="sv-day">' + esc(md(day)) + ' 주일 <em>' + when + '</em></div>' +
+        (jobs.length ? '<div class="sv-job">' + jobs.map(function (j) { return '<span>' + ({ '안내': '🙋', '청소': '🧹' }[j] || '🍽') + ' ' + esc(j) + '</span>'; }).join('') + '</div><p>' + esc(g) + '이 섬겨요.' + (n >= 0 ? ' 함께 준비해요!' : ' 수고하셨어요!') + '</p>'
+          : '<p>주보가 바뀌어서 이 날은 우리 목장 섬김이 없어요.</p>') + '</div>' +
+      '<div class="card"><div class="h2">이 날 함께 섬기는 목장</div>' + rows.map(function (r) {
+        return '<div class="sv-row"><b>' + esc(r[0]) + '</b><span>' + r[1].map(function (x) { return mine && gKey(x) === mine ? '<strong>' + esc(x) + ' (우리)</strong>' : esc(x); }).join(' · ') + '</span></div>'; }).join('') + '</div>' +
+      (next ? '<div class="card sv-next"><span>다음 우리 목장 섬김</span><b>' + esc(md(next.day)) + ' · ' + esc(next.jobs.join(' · ')) + '</b></div>' : '') + foot;
   }
   function serveCard(group) {
     var L = serveDuties(group); if (!L.length) return '';
@@ -3160,7 +3180,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226c <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3782,6 +3802,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       case 'sermons': html = sermons(r.q); tab = 1; after = bindSermons; break;
       case 'news': tab = 2; html = p[1] != null ? newsDetail(Number(p[1])) : news(r.q); break;
       case 'notices': tab = 2; html = noticePage(p[1]); break;   // 공지 글 · 지난 공지 (2026-12-26)
+      case 'serve': tab = 3; html = servePage(p[1]); break;   // 섬김 알림 화면 (2026-12-26)
       case 'board': tab = 2; html = boardDetail(p[1]); if (BOARD) { S.boardRead = S.boardRead || {}; S.boardRead[p[1]] = 1; save(); } break;
       case 'talk': tab = 3; html = talk(p[1], r.q); after = function () { bindGate(); bindTalk(); }; break;
       case 'write': tab = -1; html = write(r.q); after = bindWrite; break;
