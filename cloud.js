@@ -405,6 +405,10 @@
     S.sent = notes.map(function (n) { return { title: n.title, body: n.body, to: n.to === 'all' ? '전체' : String(n.to).indexOf('leader:') === 0 ? n.to.slice(7) + ' 목자님' : n.to, at: rel(n.ts) + (n.by ? ' · ' + n.by : '') }; });
     S.notifs = notes.filter(function (n) { return !(n.kind && S.alerts && S.alerts[n.kind] === false) && !(String(n.to || '').indexOf('leader:') === 0 && n.to !== 'leader:' + (member && member.group || '')); })
       .map(function (n) { return { id: n.id, kind: n.kind, title: n.title, body: n.body, url: YG.appUrl(n.url), at: rel(n.ts), read: !!S.notifRead[n.id] }; });
+    // 공지 모아보기: 가입 전 것·알림을 끈 것도 포함해 나에게 온 교회 공지 전부 (2026-12-26)
+    var mg = member.group || '', mine = ['all', mg].concat(member.role === 'leader' ? ['leader:' + mg] : []).filter(Boolean);
+    S.notices = (cache.notices || []).filter(function (n) { return (n.kind === 'notice' || n.kind === 'event') && (mine.indexOf(n.to) >= 0 || (String(n.to || '').indexOf('sg:') === 0 && (member.sgs || []).indexOf(n.to.slice(3)) >= 0)); }).sort(byTs)
+      .map(function (n) { return { id: n.id, kind: n.kind, title: n.title, body: n.body, url: YG.appUrl(n.url), to: n.to, ts: n.ts || 0, by: n.by || '', read: !!S.notifRead[n.id] }; });
     if (cache.notices) {
       notes.forEach(function (n) {
         if (seenNotice[n.id]) return; seenNotice[n.id] = 1;

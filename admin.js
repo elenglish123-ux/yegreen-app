@@ -181,12 +181,12 @@
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="tpl">' + TEMPLATES.map(function (t, i) { return '<button class="btn ghost sm" data-i="' + i + '">' + t[0] + '</button>'; }).join('') + '</div>' +
         '<form class="form" id="sendForm">' +
           '<label class="f">제목 (30자)<input name="title" maxlength="30" required></label>' +
-          '<label class="f">내용 (120자)<textarea name="body" rows="3" maxlength="120" required></textarea></label>' +
+          '<label class="f">내용 (500자)<textarea name="body" rows="8" maxlength="500" required></textarea></label>' +
           '<div class="row"><label class="f">받는 사람<select name="to">' + (leader ? '<option>우리 목장</option>' : '<option>전체 교인</option>' + S.groups.map(function (g) { return '<option>' + esc(g.name) + '</option>'; }).join('')) + '</select></label>' +
           '<label class="f">누르면 열 화면<select name="url"><option value="#/news">교회 소식</option><option value="#/sermons">말씀</option><option value="#/worship">예배 안내</option><option value="#/talk">나눔</option><option value="#/news?tab=family">교우 동정</option><option value="#/news?tab=mission">선교 소식</option></select></label>' +
           '<label class="f">보낼 때<select name="when"><option value="now">지금 바로</option><option value="later">예약 (시안)</option></select></label></div>' +
           '<button class="btn" style="justify-self:start">보내기</button></form></div>' +
-      '<div class="grid" style="align-content:start"><div class="card"><h2>휴대폰에 이렇게 보여요</h2><div class="phone"><div class="push"><img src="icon-192.png" alt=""><div><b id="pt">제목</b><p id="pb">내용</p></div></div></div></div>' +
+      '<div class="grid" style="align-content:start"><div class="card"><h2>휴대폰에 이렇게 보여요</h2><div class="phone"><div class="push"><img src="icon-192.png" alt=""><div><b id="pt">제목</b><p id="pb" style="display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">내용</p></div></div></div></div>' +
         '<div class="card"><h2>보낸 기록</h2>' + (S.sent.length ? '<table>' + S.sent.slice(0, 8).map(function (s) { return '<tr><td><b>' + esc(s.title) + '</b><div style="color:var(--muted);font-size:13px">' + esc(s.body) + '</div></td><td style="white-space:nowrap;color:var(--muted);font-size:13px">' + esc(s.to) + '<br>' + esc(s.at) + '</td></tr>'; }).join('') + '</table>' : '<p class="empty">아직 보낸 알림이 없어요.</p>') + '</div></div></div>' +
       (leader ? '' : '<p class="note" style="margin-top:14px">긴급 알림을 목사님만 보낼지, 교역자도 보낼지는 2차 미팅에서 정해요.</p>');
   }

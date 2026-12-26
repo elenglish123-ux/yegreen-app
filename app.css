@@ -832,6 +832,17 @@ a.qa-link .gb-sum b { white-space: nowrap; }
 .bd-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .bd-tx b { font-size: 1.08rem; } .bd-tx i { font-style: normal; font-size: .74rem; color: #c9502a; background: #fff1e6; border-radius: 8px; padding: 2px 7px; margin-left: 4px; vertical-align: 2px; }
 .bd-tx small { font-size: .88rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 공지 = 주황 (게시판 파랑처럼 다른 색) */
+.chip.nt-chip { background: #fff1e4; border-color: #f0c49b; color: #b4540f; position: relative; } .chip.nt-chip.on { background: #c8641b; border-color: #c8641b; color: #fff; }
+.nt-chip.on .nt-dot { background: #fff; }
+.nt-zone { display: flex; flex-direction: column; gap: 12px; } .card.nt-zone { display: block; } .nt-item { border-left: 4px solid #eba56b; } .nt-zone .label { color: #b4540f; }
+.nt-dot { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.home-notice .hn-tx em { font-style: normal; font-size: .8rem; font-weight: 700; color: #f1d9a2; margin-top: 3px; } .home-notice .hn-tx small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nt-item { display: flex; align-items: center; gap: 12px; } .nt-day { flex: none; width: 52px; text-align: center; color: #b4540f; background: #fff1e4; border-radius: 12px; padding: 7px 0; display: flex; flex-direction: column; line-height: 1.2; } .nt-day b { font-size: 1.2rem; } .nt-day small { font-size: .72rem; }
+.nt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .nt-tx b { font-size: 1.05rem; } .nt-tx b i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: 3px; } .nt-tx small { font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a[data-nid] > div > .sub:nth-child(2) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#pvb { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.nt-full .h1 { margin: 6px 0 14px; } .nt-body { font-size: 1.1rem; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; } .nt-body a { color: var(--green-d); text-decoration: underline; }
 .bd-go { color: var(--muted); font-size: 1.3rem; }
 .bd-body p { font-size: 1.08rem; line-height: 1.6; margin: 0 0 8px; }
 .bd-wrap { overflow-x: auto; margin: 0 0 14px; }

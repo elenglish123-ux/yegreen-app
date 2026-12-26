@@ -31,7 +31,8 @@ self.addEventListener('push', (e) => {
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     tag: msg.tag || undefined,
-    data: { url: msg.url || './' },
+    // 공지는 그 공지 글로 (2026-12-26). 주보·설교처럼 갈 곳이 정해진 알림은 그대로
+    data: { url: /^n-[\w-]+$/.test(msg.tag || '') && ['', '#/news', '#/worship'].indexOf(msg.url || '') >= 0 ? '#/notices/' + msg.tag.slice(2) : msg.url || './' },
   }));
 });
 
