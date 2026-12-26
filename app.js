@@ -151,6 +151,7 @@
     talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
     more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    help: '<path d="M4 5.500h16v11.500H11l-4.500 3.500V17H4z"/><path d="M10 9.300a2.050 2.050 0 1 1 2.900 1.900c-.6.300-.9.600-.9 1.200"/><path d="M12 14.500v.01"/>',
     find: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19c.6-3.6 3.1-5.500 6.5-5.5 1 0 1.900.15 2.7.5"/><circle cx="16.5" cy="16.5" r="2.9"/><path d="m18.7 18.7 2.3 2.3"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
@@ -695,7 +696,7 @@
   }  function home() {
     setTimeout(gpRemind, 0);   // 목자: 주일 지나 기도제목 안 올렸으면 알림
     setTimeout(satNudge, 900);   // 토요일 저녁: 이번 주 밀린 말씀이 있으면 한 번 안내
-    renderTop({ brand: true, bell: true, right: '<a class="icon-btn" href="#/find" aria-label="교인 찾기">' + svg('find', 2) + '</a>' });   // 교인 찾기 (목사님 의견 2026-12-21)
+    renderTop({ brand: true, bell: true, right: '<button type="button" class="icon-btn" data-helper aria-label="예그린 도우미">' + svg('help', 2) + '</button><a class="icon-btn" href="#/find" aria-label="교인 찾기">' + svg('find', 2) + '</a>' });   // 교인 찾기 (목사님 의견 2026-12-21)
     var s = (MEDIA.sunday || [])[0];
     var evs = upcoming(), byDay = [];   // 같은 날 일정은 한 줄로 묶음
     evs.forEach(function (e) { var g = byDay[byDay.length - 1]; if (g && g.date === e.date) g.items.push(e); else byDay.push({ date: e.date, items: [e] }); });
@@ -2868,7 +2869,8 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       '<div class="card list" style="padding:2px 16px">' +
         '<a href="#/about"><span class="ico">⛪</span>교회 소개</a>' +
         '<a href="#/worship"><span class="ico">🕊</span>예배·모임 안내</a>' +
-        '<a href="#/visit"><span class="ico">📍</span>오시는 길 · 헌금 안내</a></div>' +
+        '<a href="#/visit"><span class="ico">📍</span>오시는 길 · 헌금 안내</a>' +
+        '<button type="button" data-helper><span class="ico">💬</span>예그린 도우미 · 궁금한 점 물어보기</button></div>' +
       '<div class="card list" style="padding:2px 16px">' +
         '<a href="#/alerts"><span class="ico">🔔</span>알림함 · 알림 설정</a>' +
         (CLOUD ? '<a href="#/pin"><span class="ico">🔑</span>비밀번호 바꾸기</a>' : '') +
@@ -3136,7 +3138,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1222b <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {

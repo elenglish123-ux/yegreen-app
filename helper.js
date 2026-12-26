@@ -65,7 +65,7 @@
     '.yh-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}.yh-chips button{border:1.5px solid #d7e6dc;background:#fff;color:#2f6b4f;border-radius:16px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}' +
     '.yh-in{display:flex;gap:6px;padding:10px;border-top:1px solid #e6e2da;background:#fff}.yh-in input{flex:1;border:1.5px solid #e6e2da;border-radius:12px;padding:9px 11px;font:inherit}.yh-in button{background:#2f6b4f;color:#fff;border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:800;cursor:pointer}' +
     '.yh-note{font-size:11px;color:#8a857c;text-align:center;padding:0 14px 8px}' +
-    '#app.no-tabs ~ .yh-fab{display:none}';
+    '#app.no-tabs ~ .yh-fab{display:none}' + (MODE === 'admin' ? '' : '.yh-fab{display:none!important}');   // 성도 앱은 떠 있는 버튼 없음
   document.head.append(css);
 
   var fab = document.createElement('button');
@@ -87,7 +87,7 @@
     var a = answer(q);
     setTimeout(function () {
       if (a) add('bot', esc(a[1]) + (a[2] ? '<br><a href="' + a[2] + '" data-go>' + esc(a[3]) + ' ›</a>' : ''));
-      else add('bot', '아직 그 질문에는 답을 몰라요. 🙏\n교역자께 물어봐 주세요. (교회 032-561-0623)\n\n(시안이라 정해 둔 답만 해요. 실제로는 AI가 교회 자료를 보고 답해 드려요.)');
+      else add('bot', '아직 그 질문에는 답을 몰라요. 🙏\n교역자께 물어봐 주세요. (교회 032-561-0623)');
     }, 350);
   }
   function open() {
@@ -96,7 +96,7 @@
     box.className = 'yh-box';
     box.innerHTML = '<div class="yh-head"><span style="font-size:24px">🌿</span><div><b>' + (MODE === 'admin' ? '관리 도우미' : '예그린 도우미') + '</b><small>' + (MODE === 'admin' ? '관리자 화면 쓰는 법을 물어보세요' : '앱 사용법·교회 안내를 물어보세요') + '</small></div><button aria-label="닫기">✕</button></div>' +
       '<div class="yh-log"></div><div class="yh-chips">' + CHIPS.map(function (c) { return '<button>' + esc(c) + '</button>'; }).join('') + '</div>' +
-      '<div class="yh-note">시안 · 정해 둔 답 · 실제는 AI 답변 (개인 기도·글은 읽지 않아요)</div>' +
+      '<div class="yh-note">자주 묻는 질문에 답해 드려요 (개인 기도·글은 읽지 않아요)</div>' +
       '<form class="yh-in"><input placeholder="무엇이든 물어보세요" aria-label="질문"><button>보내기</button></form>';
     document.body.append(box);
     var hist = log; log = [];
@@ -111,6 +111,7 @@
   }
   function close() { if (box) box.remove(); box = null; fab.hidden = false; }
   fab.onclick = open;
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-helper]') && !box) open(); });
   // 가입 전 화면에서는 숨김 (앱)
   function sync() { if (MODE === 'member') { var gate = !!document.querySelector('#joinForm, [data-login], [data-approve]'); fab.style.display = gate ? 'none' : ''; } }
   window.addEventListener('hashchange', function () { setTimeout(sync, 50); });
