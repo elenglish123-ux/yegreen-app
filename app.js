@@ -343,16 +343,31 @@
       return h + '<a class="card nt-item" href="#/notices/' + esc(n.id) + '"><span class="nt-day"><b>' + t.getDate() + '</b><small>' + '일월화수목금토'[t.getDay()] + '요일</small></span><span class="nt-tx"><b>' + (n.read || Date.now() - n.ts > 14 * 864e5 ? '' : '<i></i>') + esc(n.title) + '</b><small>' + esc(n.body) + '</small></span><span class="bd-go">›</span></a>';
     }).join('') || '<p class="empty">아직 올라온 공지가 없어요.</p>';
   }
+  // 공지 확인 (2026-12-31): 목사님·간사님만 숫자와 이름, 성도님께는 안내 한 줄
+  var ckAt = 0, ckList = null, ckOpen = '';
+  document.addEventListener('toggle', function (e) { var id = e.target.dataset && e.target.dataset.ck; if (id) ckOpen = e.target.open ? id : ckOpen === id ? '' : ckOpen; }, true);
+  function noticeCheck(n) {
+    if (!CLOUD || !YG.noticeCounted || !YG.noticeCounted(n) || !S.me || !S.me.approved) return '';
+    if (!isStaffMe()) return '<p class="ck-ps ck-me">🔎 소식을 못 받는 분이 없도록 목사님과 간사님은 공지를 확인하셨는지 볼 수 있어요.</p>';
+    if (Date.now() - ckAt > 60000) { ckAt = Date.now(); YG.noticeStats(function (l) { if (l) ckList = l; if (/^#\/notices\/./.test(location.hash)) route(); }); }
+    var x = (ckList || []).filter(function (c) { return c.id === n.id; })[0], hd = '<div class="ck-t"><span>👀 공지 확인</span><small>🔒 목사님·간사님만</small></div>';
+    if (!x) return '<div class="card ck">' + hd + '<p class="ck-ps">세는 중이에요…</p></div>';
+    var lf = x.left || [];
+    return '<div class="card ck">' + hd + '<div class="ck-n">' + x.seen + '명 <small>/ ' + x.total + '명이 확인했어요</small></div><div class="ck-m"><i style="width:' + (x.total ? Math.round(x.seen / x.total * 100) : 0) + '%"></i></div>' +
+      (lf.length ? '<details data-ck="' + esc(n.id) + '"' + (ckOpen === n.id ? ' open' : '') + '><summary>아직 확인 안 된 분 ' + lf.length + '명 보기</summary>' + YG.leftByGroup(lf).map(function (g) { return '<div class="ck-g"><b>' + esc(g.g) + ' <small>' + g.n.length + '명</small></b><div>' + g.n.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div></div>'; }).join('') +
+        '<p class="ck-ps">알림이나 단톡방에서 이미 보신 분도 있어요. 못 본 것과 다를 수 있으니 안부를 물을 때 참고만 해 주세요.</p></details>' : '') + '</div>';
+  }
   function noticePage(id) {
     renderTop({ back: '공지', white: true });
     if (!id) return '<div class="nt-zone">' + noticeBody() + '</div>';
     var l = noticeAll(), i = l.map(function (x) { return x.id; }).indexOf(id), n = l[i] || (S.notifs || []).filter(function (x) { return x.id === id; })[0];
     if (!n) return '<p class="empty">공지를 찾을 수 없어요.</p><a class="btn ghost" href="#/notices">지난 공지 모두 보기</a>';
     if (!n.read) { S.notifRead = S.notifRead || {}; S.notifRead[id] = true; n.read = true; (S.notifs || []).forEach(function (x) { if (x.id === id) x.read = true; }); save(); }
+    if (CLOUD && YG.noticeSeen && S.me && S.me.approved) YG.noticeSeen(n);
     var go = { '#/worship': '예배·모임 안내 보기', '#/sermons': '말씀 보러 가기', '#/news?tab=family': '교우 동정 보기', '#/talk/group': '목장방 가기' }[n.url];
     var t = n.ts ? new Date(n.ts) : null, when = t ? t.getFullYear() + '년 ' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일 (' + '일월화수목금토'[t.getDay()] + ')' : n.at || '';
     var older = i >= 0 ? l[i + 1] : null;
-    return '<div class="card nt-zone nt-full"><div class="label">📣 ' + (n.to && n.to !== 'all' ? '우리 목장 공지' : '교회 공지') + ' · ' + when + '</div><div class="h1">' + esc(n.title) + '</div><div class="nt-body">' + esc(n.body).replace(/\n/g, '<br>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div></div>' +
+    return '<div class="card nt-zone nt-full"><div class="label">📣 ' + (n.to && n.to !== 'all' ? '우리 목장 공지' : '교회 공지') + ' · ' + when + '</div><div class="h1">' + esc(n.title) + '</div><div class="nt-body">' + esc(n.body).replace(/\n/g, '<br>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div></div>' + noticeCheck(n) +
       (go ? '<a class="btn" href="' + esc(n.url) + '">' + go + '</a>' : '') +
       (older ? '<div class="sec-title"><b>이전 공지</b></div><a class="card nt-item" href="#/notices/' + esc(older.id) + '"><span class="nt-tx"><b>' + esc(older.title) + '</b><small>' + esc(older.body) + '</small></span><span class="bd-go">›</span></a>' : '') +
       '<a class="btn ghost" href="#/notices">지난 공지 모두 보기</a>';
@@ -3196,7 +3211,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1226e <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1231a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {

@@ -183,6 +183,9 @@
         // 앱 사용 현황 (2026-12-19): 하루 한 번 「오늘 열었음」만 남기고, 목사님·간사님은 숫자만 받음
         visit: function () { cl.rpc('yg_visit').then(function () {}, function () {}); },
         find: function (q) { return cl.rpc('yg_find', { q: q }).then(function (r) { if (r.error) throw r.error; return r.data || []; }); },   // 교인 찾기 (2026-12-21)
+        // 공지 확인 (2026-12-31): 공지 글을 열면 공지마다 한 번 기록. 숫자·이름은 목사님·간사님만 (서버에서 막음)
+        noticeSeen: function (id) { return cl.rpc('yg_notice_seen', { p_id: id }).then(function (r) { if (r.error) throw r.error; }); },
+        noticeStats: function (cb) { cl.rpc('yg_notice_stats').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
         usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
         rename: function (id, name) { return cl.rpc('yg_rename', { p_uid: id, p_name: name }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('permission-denied'); ['members', 'groups', 'sgroups'].forEach(function (c) { rerun(c); }); }); },   // 이름 바꾸기 (2026-12-21)
         sgJoin: function (name, on) { return cl.rpc('yg_sg_join', { p_name: name, p_on: !!on }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('들어갈 수 없는 방이에요'); rerun('members'); rerun('sgroups'); }); },
@@ -516,6 +519,18 @@
   YG.rsvp = function (going) { var o = {}; o['rsvp.' + uid] = going == null ? A.delField() : going; return need() || A.update('groups', member.group, o); };
   YG.setMeeting = function (text) { return need() || A.update('groups', member.group, { meeting: text, rsvp: {} }); };
   YG.find = function (q) { return need() || (A.find ? A.find(q) : Promise.resolve([])); };
+  var seenSent = {};
+  YG.noticeCounted = function (n) { return !!n && (n.kind === 'notice' || n.kind === 'event') && ['', '#/', '#/news', '#/worship'].indexOf(n.url || '') >= 0 && (n.ts || 0) >= Math.max(1798700400000, now() - 30 * 864e5); };
+  YG.noticeSeen = function (n) {
+    if (!A || !A.noticeSeen || !uid || !YG.noticeCounted(n) || seenSent[uid + n.id]) return;
+    var k = 'yg-nseen', l = []; try { l = JSON.parse(localStorage.getItem(k)) || []; } catch (e) {}
+    if (l.indexOf(uid + n.id) >= 0) return;
+    seenSent[uid + n.id] = 1;
+    A.noticeSeen(n.id).then(function () { l = []; try { l = JSON.parse(localStorage.getItem(k)) || []; } catch (e) {} try { localStorage.setItem(k, JSON.stringify(l.concat(uid + n.id).slice(-60))); } catch (e) {} }, function () { delete seenSent[uid + n.id]; });
+  };
+  YG.noticeStats = function (cb) { if (A && A.noticeStats) A.noticeStats(cb); else cb(null); };
+  // 아직 확인 안 된 분을 목장별로 묶음
+  YG.leftByGroup = function (l) { var o = [], i = {}; (l || []).forEach(function (x) { var g = x[1] || '목장미배정'; if (!i[g]) o.push(i[g] = { g: g, n: [] }); i[g].n.push(x[0]); }); return o; };
   YG.usage = function (cb) { if (A && A.usage) A.usage(cb); else cb(null); };
   YG.read = function (date, on) { return need() || A.set('reads', date, { n: A.inc(on ? 1 : -1) }, true); };
   YG.newcomer = function (d) { d.ts = now(); d.by = uid; return need() || A.add('newcomers', d); };

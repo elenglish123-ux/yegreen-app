@@ -93,6 +93,19 @@
   // ---------- 화면 ----------
   // 📱 앱 사용 현황 (나연 2026-12-19): 숫자만. 누가 열었는지는 서버도 화면도 보여 주지 않음
   var usageAt = 0;
+  // 👀 공지 확인 (2026-12-31): 목사님·간사님만. 이름은 눌러야 보임
+  var ckAt = 0, ckList = null, ckOpen = {};
+  document.addEventListener('toggle', function (e) { var id = e.target.dataset && e.target.dataset.ck; if (id) ckOpen[id] = e.target.open; }, true);
+  function noticeCard() {
+    if (!CLOUD || !YG.noticeStats || !S.me || (S.me.role !== 'pastor' && S.me.role !== 'admin')) return '';
+    if (Date.now() - ckAt > 60000) { ckAt = Date.now(); YG.noticeStats(function (l) { if (l) ckList = l; var c = document.getElementById('ckCard'); if (c) c.outerHTML = noticeCard(); }); }
+    return '<div class="card" id="ckCard" style="margin-top:16px"><h2>👀 공지 확인<span style="margin-left:auto;font-size:13px;font-weight:400;color:var(--muted)">🔒 목사님·간사님만</span></h2>' +
+      (!ckList ? '<p style="color:var(--muted)">불러오는 중…</p>' : !ckList.length ? '<p class="empty">다음에 보내는 공지부터 몇 분이 확인했는지 나와요.</p>' : ckList.map(function (x) {
+        var t = new Date(x.ts), lf = x.left || [];
+        return '<div style="border-top:1px solid #ece7dc;padding:12px 0"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span style="color:var(--muted)">' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일</span><b style="flex:1;min-width:160px">' + esc(x.title) + '</b><b>' + x.seen + '명 / ' + x.total + '명 확인</b><i style="display:block;width:160px;height:10px;border-radius:5px;background:#dcebe2;overflow:hidden"><i style="display:block;height:100%;background:var(--green,#2f6b4f);width:' + (x.total ? Math.round(x.seen / x.total * 100) : 0) + '%"></i></i></div>' +
+          (lf.length ? '<details data-ck="' + esc(x.id) + '"' + (ckOpen[x.id] ? ' open' : '') + ' style="margin-top:8px"><summary style="cursor:pointer;color:var(--green,#2f6b4f);font-weight:700">아직 확인 안 된 분 ' + lf.length + '명 보기</summary>' + YG.leftByGroup(lf).map(function (g) { return '<p style="margin:8px 0 0"><b>' + esc(g.g) + '</b> <span style="color:var(--muted)">' + g.n.length + '명</span> · ' + g.n.map(esc).join(', ') + '</p>'; }).join('') + '</details>' : '') + '</div>';
+      }).join('') + '<p style="color:var(--muted);font-size:13px;margin:10px 0 0">알림이나 단톡방에서 이미 보신 분도 있어요. 못 본 것과 다를 수 있으니 참고만 해 주세요. 기록은 한 달 뒤에 지워져요.</p>') + '</div>';
+  }
   function usageCard() {
     if (!CLOUD || !YG.usage) return '';
     if (Date.now() - usageAt > 60000) { usageAt = Date.now(); YG.usage(function (u) { S.usage = u || S.usage; if (!location.hash.replace(/^#\/?/, '')) route(); }); }
@@ -112,7 +125,7 @@
         '<div class="stat"><div class="k">최근 7일 새 나눔 글</div><div class="v">' + u.posts7 + '개</div><div class="s">은혜·기도·목장 글 모두</div></div>' +
       '</div>' +
       '<div style="margin-top:14px;font-size:14px;font-weight:600">날짜별 앱을 연 교인 수</div><div style="display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:6px">' + bars + '</div>' +
-      '<p style="color:var(--muted);font-size:13px;margin:10px 0 0">🔒 누가 열었는지는 저장하지 않고 하루에 몇 명인지만 세요. 「앱을 연 교인」은 이 기능이 올라간 날부터 세기 시작해요.</p></div>';
+      '<p style="color:var(--muted);font-size:13px;margin:10px 0 0">🔒 앱을 연 날짜는 숫자를 세는 데만 쓰고, 누가 열었는지는 보여 주지 않아요. 기록은 60일 뒤에 지워져요. 「앱을 연 교인」은 이 기능이 올라간 날부터 세기 시작해요.</p></div>';
   }
   function dashboard() {
     var b = BULLETINS[0], t = dayKey(new Date());
@@ -187,7 +200,7 @@
           '<label class="f">보낼 때<select name="when"><option value="now">지금 바로</option><option value="later">예약 (시안)</option></select></label></div>' +
           '<button class="btn" style="justify-self:start">보내기</button></form></div>' +
       '<div class="grid" style="align-content:start"><div class="card"><h2>휴대폰에 이렇게 보여요</h2><div class="phone"><div class="push"><img src="icon-192.png" alt=""><div><b id="pt">제목</b><p id="pb" style="display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">내용</p></div></div></div></div>' +
-        '<div class="card"><h2>보낸 기록</h2>' + (S.sent.length ? '<table>' + S.sent.slice(0, 8).map(function (s) { return '<tr><td><b>' + esc(s.title) + '</b><div style="color:var(--muted);font-size:13px">' + esc(s.body) + '</div></td><td style="white-space:nowrap;color:var(--muted);font-size:13px">' + esc(s.to) + '<br>' + esc(s.at) + '</td></tr>'; }).join('') + '</table>' : '<p class="empty">아직 보낸 알림이 없어요.</p>') + '</div></div></div>' +
+        '<div class="card"><h2>보낸 기록</h2>' + (S.sent.length ? '<table>' + S.sent.slice(0, 8).map(function (s) { return '<tr><td><b>' + esc(s.title) + '</b><div style="color:var(--muted);font-size:13px">' + esc(s.body) + '</div></td><td style="white-space:nowrap;color:var(--muted);font-size:13px">' + esc(s.to) + '<br>' + esc(s.at) + '</td></tr>'; }).join('') + '</table>' : '<p class="empty">아직 보낸 알림이 없어요.</p>') + '</div></div></div>' + noticeCard() +
       (leader ? '' : '<p class="note" style="margin-top:14px">긴급 알림을 목사님만 보낼지, 교역자도 보낼지는 2차 미팅에서 정해요.</p>');
   }
 
