@@ -108,7 +108,7 @@
   }
   function usageCard() {
     if (!CLOUD || !YG.usage) return '';
-    if (Date.now() - usageAt > 60000) { usageAt = Date.now(); YG.usage(function (u) { S.usage = u || S.usage; if (!location.hash.replace(/^#\/?/, '')) route(); }); }
+    if (Date.now() - usageAt > 60000) { usageAt = Date.now(); if (YG.picUsage) YG.picUsage(function (x) { S.picUse = x; if (!location.hash.replace(/^#\/?/, '')) route(); }); YG.usage(function (u) { S.usage = u || S.usage; if (!location.hash.replace(/^#\/?/, '')) route(); }); }
     var u = S.usage;
     if (!u || u.members == null) return '<div class="card" style="margin-top:16px"><h2>📱 앱 사용 현황</h2><p style="color:var(--muted)">불러오는 중…</p></div>';
     var pct = function (n) { return u.members ? Math.round(n / u.members * 100) + '%' : '—'; };
@@ -125,6 +125,7 @@
         '<div class="stat"><div class="k">최근 7일 새 나눔 글</div><div class="v">' + u.posts7 + '개</div><div class="s">은혜·기도·목장 글 모두</div></div>' +
       '</div>' +
       '<div style="margin-top:14px;font-size:14px;font-weight:600">날짜별 앱을 연 교인 수</div><div style="display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:6px">' + bars + '</div>' +
+      (S.picUse ? '<p style="margin:12px 0 0;font-size:14px"><b>📷 나눔 사진 보관함</b> ' + S.picUse.n + '장 · ' + S.picUse.mb + 'MB / 1,000MB' + (S.picUse.mb >= 700 ? ' <b style="color:#c0392b">⚠️ 얼마 남지 않았어요</b>' : '') + '</p>' : '') +
       '<p style="color:var(--muted);font-size:13px;margin:10px 0 0">🔒 앱을 연 날짜는 숫자를 세는 데만 쓰고, 누가 열었는지는 보여 주지 않아요. 기록은 60일 뒤에 지워져요. 「앱을 연 교인」은 이 기능이 올라간 날부터 세기 시작해요.</p></div>';
   }
   function dashboard() {
@@ -224,7 +225,7 @@
   function reports() {
     var hs = hidden();
     return '<div class="card"><h2>신고된 글 ' + hs.length + '</h2>' + (hs.length ? '<table><tr><th>쓴 사람</th><th>종류</th><th>내용</th><th></th></tr>' + hs.map(function (p) {
-        return '<tr><td>' + av(p.author) + esc(p.author) + '</td><td><span class="tag">' + (CATS[p.cat] || '') + '</span></td><td>' + esc(p.text) + '</td><td><div class="actions"><button class="btn ghost sm" data-restore="' + p.id + '">다시 보이기</button><button class="btn red sm" data-remove="' + p.id + '">지우기</button></div></td></tr>';
+        return '<tr><td>' + av(p.author) + esc(p.author) + '</td><td><span class="tag">' + (CATS[p.cat] || '') + '</span></td><td>' + esc(p.text) + (p.pics ? ' 📷 사진 ' + p.pics + '장' : '') + '</td><td><div class="actions"><button class="btn ghost sm" data-restore="' + p.id + '">다시 보이기</button><button class="btn red sm" data-remove="' + p.id + '">지우기</button></div></td></tr>';
       }).join('') + '</table>' : '<p class="empty">🕊 신고된 글이 없어요. 성도가 「신고하기」를 누르면 글이 숨겨지고 여기에 모여요.</p>') + '</div>' +
       '<div class="card" style="margin-top:16px"><h2>나눔 원칙(안)</h2><ul style="margin-left:18px;color:var(--muted);font-size:14px"><li>다른 사람 이름·사정은 허락받고 쓰기</li><li>신고된 글은 관리자가 볼 때까지 숨김</li><li>「목사님께만」 글은 담임목사님만 봄 — 관리자 화면에도 나오지 않음</li></ul></div>';
   }

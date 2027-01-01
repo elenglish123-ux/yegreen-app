@@ -1275,12 +1275,82 @@
     if (p.scope === 'qt') return !CLOUD || !!S.me.qt || S.me.role === 'admin' || S.me.role === 'pastor';   // 큐티 모임 (목장과 따로)
     return true;
   }
+  // ---------- 이야기 나눔 사진 (2027-01-01, 신창하 목자님 요청): 목록엔 3장, 누르면 모두 보기, 또 누르면 크게 ----------
+  function picAt(p, i, small, tag, more) {   // data-pic 을 적어 두면 화면에 보일 때 받아 옴
+    var n = YG.picName(p, i, small);
+    return tag === 'img' ? '<img alt="사진 ' + i + '" data-pic="' + esc(n) + '">' : '<i class="pc" data-pic="' + esc(n) + '">' + (more || '') + '</i>';
+  }
+  function collage(p) {
+    if (!CLOUD || !p.album || !p.pics) return '';
+    var n = Math.min(3, p.pics), h = '';
+    for (var i = 1; i <= n; i++) h += picAt(p, i, 1, '', i === 3 && p.pics > 3 ? '<b>+' + (p.pics - 3) + '</b>' : '');
+    return '<div class="pcol pcol' + n + '" role="button" aria-label="사진 ' + p.pics + '장 보기" data-album="' + esc(p.id) + '" data-n="' + p.pics + '">' + h + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-album]'); if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    location.hash = '#/album/' + a.dataset.album + (a.dataset.n === '1' ? '?i=1' : '');
+  }, true);
+  function picShow(el) {
+    var n = el.dataset.pic; if (el.dataset.on === n) return; el.dataset.on = n;
+    function set(u) { el.classList.remove('bad'); if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = 'url(' + u + ')'; }
+    var u = YG.picHas(n); if (u) return set(u);
+    YG.pic(n).then(set, function () { el.classList.add('bad'); el.dataset.on = ''; });
+  }
+  if (CLOUD && window.IntersectionObserver) {
+    var picIO = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { picIO.unobserve(x.target); picShow(x.target); } }); }, { rootMargin: '250px' });
+    new MutationObserver(function () {
+      document.querySelectorAll('[data-pic]:not([data-see])').forEach(function (el) { el.dataset.see = 1; if (YG.picHas(el.dataset.pic)) picShow(el); else picIO.observe(el); });
+    }).observe($('#view'), { childList: true, subtree: true });
+  }
+  var PV = { id: '', i: 1 };   // 크게 보는 사진 (새 글이 들어와 화면을 다시 그려도 보던 자리 그대로)
+  function albumPage(id, q) {
+    var p = S.posts.filter(function (x) { return x.id === id; })[0];
+    renderTop({ back: '나눔', white: true, right: p && p.pics ? '<b style="font-size:.95rem">사진 ' + p.pics + '장</b>' : '' });
+    if (!p || !p.album || p.hidden || !canSee(p)) return '<p class="empty">사진을 찾을 수 없어요.</p>';
+    var g = '', big = '', st = '', i, v = Math.min(p.pics, parseInt(q.i, 10) || 0);
+    for (i = 1; i <= p.pics; i++) g += '<a class="pc" href="#/album/' + esc(id) + '?i=' + i + '" aria-label="사진 ' + i + ' 크게 보기" data-pic="' + esc(YG.picName(p, i, 1)) + '"></a>';
+    if (v > 0) {
+      if (PV.id !== id || !PV.on) PV = { id: id, i: v, on: 1 };
+      for (i = 1; i <= p.pics; i++) { big += '<div>' + picAt(p, i, 0, 'img') + '</div>'; st += '<button type="button" class="pc" data-pv="' + i + '" aria-label="사진 ' + i + '" data-pic="' + esc(YG.picName(p, i, 1)) + '"></button>'; }
+    } else PV.on = 0;
+    return '<div><b>' + esc(p.author) + '</b> <span class="sub">' + esc(p.at) + '</span>' + (p.text ? '<p style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(p.text) + '</p>' : '') + '</div><div class="pgrid">' + g + '</div>' +
+      '<a class="btn ghost" href="#/post/' + esc(id) + '">💬 댓글 ' + p.comments.length + ' · 글 보기</a>' +
+      (v > 0 ? '<div class="pview"><div class="pv-top"><button type="button" data-pvx>✕ 닫기</button><span><b id="pvN"></b> / ' + p.pics + '</span></div><div class="pv-s" id="pvS">' + big + '</div>' +
+        (p.pics > 1 ? '<button type="button" class="pv-a" style="left:8px" data-pvm="-1" aria-label="이전 사진">‹</button><button type="button" class="pv-a" style="right:8px" data-pvm="1" aria-label="다음 사진">›</button><div class="pv-t" id="pvT">' + st + '</div>' : '') + '</div>' : '');
+  }
+  function bindAlbum() {
+    var s = $('#pvS'); if (!s) return;
+    var tm;
+    function mark() {
+      $('#pvN').textContent = PV.i;
+      document.querySelectorAll('[data-pv]').forEach(function (b) { var on = +b.dataset.pv === PV.i; b.classList.toggle('on', on); if (on) { var t = $('#pvT'); t.scrollLeft = b.offsetLeft - t.clientWidth / 2 + 28; } });
+    }
+    function to(i, soft) { PV.i = Math.max(1, Math.min(s.children.length, i)); s.scrollTo({ left: (PV.i - 1) * s.clientWidth, behavior: soft ? 'smooth' : 'auto' }); mark(); }
+    to(PV.i);
+    s.onscroll = function () { clearTimeout(tm); tm = setTimeout(function () { var i = Math.round(s.scrollLeft / s.clientWidth) + 1; if (i !== PV.i) { PV.i = i; mark(); } }, 80); };
+    document.querySelectorAll('[data-pvm]').forEach(function (b) { b.onclick = function () { to(PV.i + Number(b.dataset.pvm), true); }; });
+    document.querySelectorAll('[data-pv]').forEach(function (b) { b.onclick = function () { to(+b.dataset.pv); }; });
+    $('[data-pvx]').onclick = function () { if (history.length > 1) history.back(); else location.hash = '#/album/' + PV.id; };
+  }
+  // 올리기 전에 줄이기: 크게 볼 사진 120KB, 목록에 보일 작은 사진 25KB 안쪽 (무료 용량 아껴 쓰기)
+  function shrinkPic(file, cb) {
+    var u = URL.createObjectURL(file), im = new Image();
+    function make(max, lim, q, next) {
+      var s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(function (b) { var k = b && b.size > lim; if (!k) return next(b); if (q > .45) make(max, lim, q - .1, next); else if (max > 300) make(Math.round(max * .8), lim, .6, next); else next(b); }, 'image/jpeg', q);
+    }
+    im.onload = function () { make(1280, 120000, .74, function (b) { make(420, 25000, .66, function (t) { URL.revokeObjectURL(u); cb(b && t ? { big: b, small: t, url: URL.createObjectURL(t) } : null); }); }); };
+    im.onerror = function () { URL.revokeObjectURL(u); cb(null); };
+    im.src = u;
+  }
   function postCard(p, clamp) {
     if (p.hidden) return '<div class="card sub">신고되어 운영자 확인을 기다리는 글이에요.</div>';
     return '<a class="card post' + (clamp ? ' clamp' : '') + (p.notice ? ' green pin' : '') + '" href="#/post/' + esc(p.id) + '">' +
       (p.notice ? '<span class="tag" style="background:#fff">📌 공지</span> <b>' + esc(p.text.split('.')[0]) + '</b><p class="sub" style="color:#55705f;margin-top:4px">' + esc(p.text) + '</p>' :
       '<div class="who"><div><b>' + esc(p.author) + ' <span class="tag">' + (p.head && headOf(p.head) ? headOf(p.head)[2] + ' ' + esc(headOf(p.head)[1]) : p.scope === 'sg' && p.cat === 'group' ? (function (g) { var K = sgKind(g && g.kind); return K[1] + ' ' + (K[0] === 'etc' ? '소모임' : K[2]); })(sgOf(p.group)) : CATS[p.cat]) + '</span>' + (p.scope === 'pastor' ? ' <span class="tag lock">🔒 목사님께만</span>' : '') + (p.diary ? ' <span class="tag gold">감사 기도</span>' : '') + (p.answered ? ' <span class="tag gold">🙌 응답됐어요</span>' : '') + '</b><div class="sub">' + esc(p.at) + '</div></div></div>' +
-      '<p class="text">' + esc(p.text) + '</p>' + (p.img ? '<img class="post-img" src="' + esc(p.img) + '" alt="" loading="lazy">' : '') +
+      (p.text || !p.album ? '<p class="text">' + esc(p.text) + '</p>' : '<div style="height:10px"></div>') + collage(p) + (p.img ? '<img class="post-img" src="' + esc(p.img) + '" alt="" loading="lazy">' : '') +
       '<span class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '">' + (p.cat === 'pray' ? (p.head ? '🙏 함께 기도했어요' : '🙏 기도했어요') : '🙌 아멘') + ' ' + p.count + '</span> <span class="rx">💬 ' + p.comments.length + '</span>') + '</a>';
   }
   function segs(on) {
@@ -1972,7 +2042,8 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       '<div class="wr-step"><i>2</i>글 내용</div>' +
       '<div class="card wr-body"><div id="wrExtra"></div>' +
         '<textarea id="wText" rows="10" maxlength="3000"></textarea><div class="counter"><span id="wCount">0</span> / 3000</div>' +
-        '<label class="ph-photo" id="wrPhotoL"><input type="file" accept="image/*" id="wrFile" hidden><span id="wrPrev">📷 사진 함께 올리기 (선택)</span></label></div>' +
+        '<label class="ph-photo" id="wrPhotoL"><input type="file" accept="image/*" id="wrFile" hidden><span id="wrPrev">📷 사진 함께 올리기 (선택)</span></label><div id="wrPics" hidden></div></div>' +
+      '<div class="card pic-ask" id="wrAsk" hidden>🙂 다른 분이나 아이들 얼굴이 나왔다면, 올려도 괜찮은지 먼저 여쭤봐 주세요.</div>' +
       '<div class="wr-step"><i>3</i>누구에게 보일까요?</div>' +
       '<div class="card wr-scope"><div class="chips" id="scopePick" style="margin:0;flex-wrap:wrap;overflow:visible"></div><div class="ph-help" id="wrScopeHelp" style="margin-top:8px"></div></div>' +
       (/환우/.test(sgTo) ? '<label class="check card" style="margin:0 0 10px"><input type="checkbox" id="wrOk">아픈 분(또는 가족)께 기도 부탁을 올려도 된다는 허락을 받았어요 (필수)</label>' : '') +
@@ -1982,8 +2053,34 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
   function bindWrite() {
     var t = $('#wText'), box = $('.wr'); if (!t || !box) return;
     var shot = null, sgTo = box.dataset.sg, to0 = box.dataset.to;
+    // 사진 여러 장 (이야기 나눔·소모임)
+    var multi = CLOUD && YG.canPics && YG.canPics(), pics = [], sent = {}, album = '', prep = 0, prepAll = 0, allOpen = false, sending = false;
+    function picOn() { return multi && kind() === 'group' && ($('#scopePick .on') || { dataset: {} }).dataset.v !== 'pastor'; }
+    function drawPics() {
+      var w = $('#wrPics'); if (!w) return;
+      w.hidden = !picOn(); $('#wrAsk').hidden = w.hidden || !pics.length;
+      var mx = YG.picMax(), show = allOpen || pics.length <= 7 ? pics.length : 6;
+      w.innerHTML = '<div class="pk-h"><span>📷 사진 (선택)</span><span>' + (prep ? '준비하는 중 ' + (prepAll - prep) + ' / ' + prepAll : pics.length + ' / ' + mx + '장') + '</span></div><div class="pk-g">' +
+        pics.slice(0, show).map(function (x, i) { return '<i class="pc" style="background-image:url(' + x.url + ')"><button type="button" data-pkx="' + i + '" aria-label="사진 ' + (i + 1) + ' 빼기"' + (sending ? ' hidden' : '') + '>✕</button></i>'; }).join('') +
+        (show < pics.length ? '<button type="button" class="pk-m" id="pkAll">+' + (pics.length - show) + '</button>' : '') +
+        (pics.length < mx && !prep && !sending ? '<label class="pk-a"><input type="file" accept="image/*" multiple id="pkF" hidden><b>＋</b>' + (pics.length ? '더 넣기' : '사진 고르기') + '</label>' : '') + '</div><div class="sub" style="margin-top:8px">앨범에서 여러 장을 한 번에 고를 수 있어요.</div>';
+      var f = $('#pkF'); if (f) f.onchange = function () { addPics([].slice.call(f.files || [])); };
+      var a = $('#pkAll'); if (a) a.onclick = function () { allOpen = true; drawPics(); };
+      w.querySelectorAll('[data-pkx]').forEach(function (b) { b.onclick = function () { pics.splice(+b.dataset.pkx, 1); fresh(); drawPics(); ready(); }; });
+    }
+    function fresh() { album = ''; sent = {}; }   // 사진이 바뀌면 처음부터 새 앨범으로
+    function addPics(l) {
+      var left = YG.picMax() - pics.length, bad = 0;
+      if (l.length > left) { toast('사진은 ' + YG.picMax() + '장까지예요. 앞에서부터 ' + left + '장만 넣을게요.'); l = l.slice(0, left); }
+      if (!l.length) return;
+      fresh(); prep = prepAll = l.length; drawPics(); ready();
+      (function next() {
+        var f = l.shift(); if (!f || !box.isConnected) { prep = 0; if (box.isConnected) { drawPics(); ready(); } if (bad) toast('열 수 없는 사진 ' + bad + '장은 뺐어요.'); return; }
+        shrinkPic(f, function (x) { if (x) pics.push(x); else bad++; prep--; drawPics(); next(); });
+      })();
+    }
     function kind() { return $('#wrKind .on').dataset.v; }
-    function ready() { var ok = !!t.value.trim() || ((kind() === 'qt' || sgTo) && !!shot); $('#postBtn').disabled = $('#postBtn2').disabled = !ok; }
+    function ready() { var ok = !prep && !sending && (!!t.value.trim() || ((kind() === 'qt' || sgTo) && !!shot) || (picOn() && pics.length > 0)); $('#postBtn').disabled = $('#postBtn2').disabled = !ok; }
     function applyKind(k) {
       var r = todayReading && todayReading(), p = r && parseRange(r.text), ref = p ? p.name + ' ' + p.from + (p.to > p.from ? '-' + p.to : '') + '장' : '';
       $('#wrExtra').innerHTML = k === 'pray' ? '<div class="sub wr-lb">어떤 기도인가요?</div><div class="chips" id="wrHead" style="margin:0 0 10px;flex-wrap:wrap;overflow:visible">' + HSHOW.map(headOf).map(function (h, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-v="' + h[0] + '">' + h[2] + ' ' + esc(h[1]) + '</button>'; }).join('') + '</div>'
@@ -1991,7 +2088,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
         : '';
       var ph = { pray: headOf('sorry')[3], word: '이 말씀으로 오늘 무엇을 붙잡을까요?', qt: '말씀 필사, 묵상, 적용, 기도를 자유롭게 적어 보세요. (사진만 올려도 돼요)', group: '교회 식구들과 나누고 싶은 이야기를 적어 보세요.' }[k];
       t.placeholder = ph;
-      $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt' || sgTo);   // 소모임(큐티방 등)도 사진 (나연 2026-12-08)
+      $('#wrPhotoL').hidden = !(k === 'pray' || k === 'qt' || (sgTo && !multi));   // 소모임(큐티방 등)도 사진 (나연 2026-12-08)
       var mx = k === 'qt' ? 3000 : 1000; t.maxLength = mx; $('#wCount').parentNode.lastChild.textContent = ' / ' + mx;   // 서버 글자 수 한도와 맞춤
       var sc = sgTo ? [['sg', '👥 ' + sgTo, sgTo + ' 식구만 볼 수 있어요.']] : wScopes(k);
       var def = sgTo ? 'sg' : k === 'group' ? (S.me && S.me.group ? 'group' : 'all') :   // 3차 미팅: 목장 이야기가 실수로 교회 전체에 가지 않게 기본은 우리 목장
@@ -2000,10 +2097,10 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       $('#scopePick').innerHTML = sc.map(function (s) { return '<button type="button" class="chip' + (s[0] === def ? ' on' : '') + '" data-v="' + s[0] + '" data-h="' + esc(s[2]) + '">' + s[1] + '</button>'; }).join('');
       $('#wrScopeHelp').textContent = sc.filter(function (s) { return s[0] === def; })[0][2];
       var hp = $('#wrHead'); if (hp) hp.onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; hp.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); t.placeholder = headOf(b.dataset.v)[3]; };
-      ready();
+      drawPics(); ready();
     }
     $('#wrKind').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#wrKind').querySelectorAll('.wr-k').forEach(function (c) { c.classList.toggle('on', c === b); }); applyKind(b.dataset.v); };
-    $('#scopePick').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#scopePick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); $('#wrScopeHelp').textContent = b.dataset.h; };
+    $('#scopePick').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; $('#scopePick').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); }); $('#wrScopeHelp').textContent = b.dataset.h + (multi && pics.length && kind() === 'group' && b.dataset.v === 'pastor' ? ' 사진은 함께 보낼 수 없어요.' : ''); drawPics(); ready(); };
     $('#wrFile').onchange = function () {
       var file = this.files && this.files[0]; if (!file) return;
       $('#wrPrev').textContent = '사진을 줄이는 중…';
@@ -2016,7 +2113,8 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     function done(msg, url) { toast(msg); if (location.hash === url) route(); else location.replace(url); }
     function send() {
       var k = kind(), scope = $('#scopePick .on').dataset.v, v = t.value.trim(), day = dayKey(new Date()), img = (k === 'pray' || k === 'qt' || sgTo) ? (shot || '') : '';
-      if (!v && !((k === 'qt' || sgTo) && shot)) return;
+      var wp = k === 'group' && picOn() && pics.length > 0;
+      if (sending || prep || (!v && !((k === 'qt' || sgTo) && shot) && !wp)) return;
       if ($('#wrOk') && !$('#wrOk').checked) { toast('허락을 받았는지 체크해 주세요.'); return; }
       if (scope === 'group' && !S.me.group) { toast(CLOUD ? '아직 목장이 정해지지 않았어요.' : '목장방에서 목장을 먼저 정해 주세요.'); return; }
       var lock = function () { $('#postBtn').disabled = $('#postBtn2').disabled = true; };
@@ -2046,6 +2144,18 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
         save(); return done(shared, qurl);
       }
       var gurl = scope === 'group' ? '#/talk/group' : scope === 'sg' ? ((sgOf(sgTo) || {}).open ? '#/talk/prayer?ir=' : '#/talk/group?sg=') + encodeURIComponent(sgTo) : '#/talk/church';
+      if (wp) {   // 사진을 먼저 모두 올리고, 다 되면 글을 올림
+        var abc = 'abcdefghijklmnopqrstuvwxyz0123456789', b2 = $('#postBtn2'), n0 = pics.length;
+        if (!album) { album = [].map.call(crypto.getRandomValues(new Uint8Array(20)), function (x) { return abc[x % 36]; }).join(''); sent = {}; }
+        sending = true; lock(); drawPics(); t.readOnly = true;
+        var end = function () { sending = false; t.readOnly = false; if (box.isConnected) { drawPics(); ready(); } };
+        return YG.sendPics(album, pics, sent, function (n) { b2.textContent = '사진 올리는 중 ' + n + ' / ' + n0; }).then(function () {
+          return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v, img: '', album: album, pics: n0 });
+        }).then(function () { end(); YG.cleanPics(); if (box.isConnected) done(shared, gurl); else toast(shared); }, function (e) {
+          console.warn(e); end(); b2.textContent = '남은 사진 이어서 올리기';
+          toast(e && e.code === 'pic-full' ? '사진 보관함이 가득 찼어요. 관리자에게 알려 주세요.' : '사진을 다 올리지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. 남은 사진만 올라가요.');
+        });
+      }
       if (CLOUD) { lock(); return YG.addPost({ cat: 'group', scope: scope, sg: scope === 'sg' ? sgTo : '', text: v, img: img }).then(function () { done(shared, gurl); }, fail); }
       S.posts.unshift({ id: 'p' + Date.now(), cat: 'group', scope: scope, group: scope === 'group' ? S.me.group : scope === 'sg' ? sgTo : undefined, author: S.me.name, text: v, img: img, at: '방금', mine: true, count: 0, reacted: false, comments: [] });
       save(); done(shared, gurl);
@@ -2063,7 +2173,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     return '<div class="card post">' + (p.notice ? '<span class="tag">📌 공지</span>' :
         '<div class="who"><div><b>' + esc(p.author) + (p.scope === 'sg' ? '' : ' <span class="tag">' + (CATS[p.cat] || '') + '</span>') + ' <span class="tag gold">' + esc(p.scope === 'sg' && p.group ? p.group : SCOPES[p.scope] || '') + '</span></b><div class="sub">' + esc(p.at) + '</div></div></div>') +
         (p.img ? '<img class="qt-img" src="' + esc(p.img) + '" alt="올린 사진" style="width:100%;border-radius:12px;margin:8px 0">' : '') +   // 사진 글 (2026-12-09)
-        (p.text ? '<p class="text" style="font-size:1.06rem">' + esc(p.text) + '</p>' : '') +
+        collage(p) + (p.text ? '<p class="text" style="font-size:1.06rem">' + esc(p.text) + '</p>' : '') +
         (p.notice || (p.scope === 'pastor' && p.mine) ? '' : '<button class="rx' + (p.reacted ? ' on' : '') + '" data-react="' + esc(p.id) + '" style="font-size:.95rem;padding:7px 15px">' + (p.cat === 'pray' ? '🙏 기도했어요' : '🙌 아멘') + ' ' + p.count + '</button>') + '</div>' +
       '<div class="card"><div class="sub" style="font-weight:800">댓글 ' + p.comments.length + '</div>' +
         (p.comments.map(function (c) { return '<div class="comment"><div><b style="font-size:.9rem">' + esc(c.author) + '</b><div>' + esc(c.text) + '</div></div></div>'; }).join('') || '<p class="sub" style="padding:10px 0">첫 댓글을 남겨 보세요.</p>') + '</div>' +
@@ -3211,7 +3321,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var html = (iosTab ? '<div class="card" style="background:#fbf6ea"><b>📱 아이폰은 홈 화면에 추가해야 알림이 와요</b><div class="sub" style="margin-top:4px">사파리 아래 ⋯ → 공유(□↑) → 아래로 내려 「홈 화면에 추가」 → 홈 화면의 예그린 아이콘으로 열고, 여기서 「휴대폰 알림 켜기」를 눌러 주세요.</div></div>'
         : perm === 'denied' ? deniedCard()
         : perm !== 'granted' ? '<button class="card green" data-perm style="text-align:left;width:100%"><b style="color:var(--green-d)">📱 휴대폰 알림 켜기</b><div class="sub" style="color:#55705f">앱을 닫아 두어도 알림이 오게 해요.</div></button>'
-        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 1231a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
+        : '<div class="card" style="font-size:.85rem;color:#55705f">📱 이 휴대폰은 알림이 켜져 있어요. 앱을 닫아 두어도 교회 알림이 와요.<div style="margin-top:6px;font-size:.76rem;color:#8a8478">' + esc(pushInfo || '확인 중') + ' · 0101a <button type="button" data-repush style="font:inherit;color:var(--green-d);background:none;border:0;text-decoration:underline;padding:0">다시 등록</button></div></div>') +
       alarmBox() +
       '<div class="sec-title"><b>알림함</b>' + (unread() ? '<a href="#" data-readall>모두 읽음</a>' : '') + '</div>' +
       (S.notifs.map(function (n) {
@@ -3426,7 +3536,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var hidden = S.posts.filter(function (p) { return p.hidden; });
     return '<div class="sec-title"><b>신고된 글 ' + hidden.length + '</b></div>' +
       (hidden.map(function (p) {
-        return '<div class="card"><div class="sub">' + esc(p.author) + ' · ' + CATS[p.cat] + ' · ' + esc(p.at) + '</div><p style="margin:6px 0 10px">' + esc(p.text) + '</p>' +
+        return '<div class="card"><div class="sub">' + esc(p.author) + ' · ' + CATS[p.cat] + ' · ' + esc(p.at) + '</div><p style="margin:6px 0 10px">' + esc(p.text) + (p.pics ? ' 📷 사진 ' + p.pics + '장' : '') + '</p>' +
           '<div class="row"><button class="btn small ghost" data-restore="' + p.id + '">문제없음 · 다시 보이기</button><button class="btn small" style="background:var(--red)" data-remove="' + p.id + '">지우기</button></div></div>';
       }).join('') || '<div class="card" style="text-align:center"><div style="font-size:1.8rem">🕊</div><b>신고된 글이 없어요</b><p class="sub">성도가 글에서 「신고하기」를 누르면 그 글은 숨겨지고 여기에 모여요.</p></div>') +
       '<div class="card flat"><b>나눔 원칙(안)</b><ul class="steps-ol"><li>다른 사람 이름·사정은 허락받고 쓰기</li><li>신고된 글은 관리자가 볼 때까지 숨김</li><li>「목사님께만」 글은 담임목사님만 봄</li></ul></div>';
@@ -3838,6 +3948,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
       case 'talk': tab = 3; html = talk(p[1], r.q); after = function () { bindGate(); bindTalk(); }; break;
       case 'write': tab = -1; html = write(r.q); after = bindWrite; break;
       case 'lesson': tab = 3; html = lesson(decodeURIComponent(p[1] || ''), r.q); after = bindLesson; break;   // 소모임 교육 영상
+      case 'album': tab = -1; html = albumPage(p[1], r.q); after = bindAlbum; break;   // 글 사진 모두 보기 (2027-01-01)
       case 'post': tab = -1; html = post(p[1]); after = function () { bindPost(p[1]); }; break;
       case 'more': tab = 4; html = more(); after = bindMore; break;
       case 'about': tab = 4; html = about(); break;
@@ -3911,6 +4022,7 @@ body = own.length ? gpList(null, own) : '<p class="sub" style="margin:0">아직 
     var typing = function () { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#view').contains(a) && (a.value || '').length > 0; };
     var redraw = function () {
       if (parse().parts[0] === 'live' && $('#lvFrame')) return;   // 생방송을 보는 중에는 다시 그리지 않음(영상이 끊김)
+      if (parse().parts[0] === 'write' && $('.wr')) return;   // 글쓰기 중에는 다시 그리지 않음: 앨범을 열었다 오면 쓰던 글과 고른 사진이 사라졌음 (2027-01-01)
       if (typing()) { if (!waiting) { waiting = true; document.addEventListener('focusout', function f() { document.removeEventListener('focusout', f); waiting = false; setTimeout(redraw, 0); }); } return; }
       route();
     };

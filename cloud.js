@@ -186,6 +186,14 @@
         // 공지 확인 (2026-12-31): 공지 글을 열면 공지마다 한 번 기록. 숫자·이름은 목사님·간사님만 (서버에서 막음)
         noticeSeen: function (id) { return cl.rpc('yg_notice_seen', { p_id: id }).then(function (r) { if (r.error) throw r.error; }); },
         noticeStats: function (cb) { cl.rpc('yg_notice_stats').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
+        // 이야기 나눔 사진 (2027-01-01): 글과 따로 비공개 보관함에. 누가 넣고 볼 수 있는지는 서버가 정함
+        picRoom: function () { return cl.rpc('yg_pic_room').then(function (r) { if (r.error) throw r.error; return r.data; }); },
+        picUsage: function (cb) { cl.rpc('yg_pic_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
+        picLeft: function () { return cl.rpc('yg_pic_left').then(function (r) { return r.error ? [] : (r.data || []).map(function (x) { return typeof x === 'string' ? x : x.yg_pic_left; }); }); },
+        picPut: function (name, blob) { return cl.storage.from('nanum').upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false }).then(function (r) {
+          if (r.error && !/already exists|duplicate/i.test(r.error.message || '')) throw r.error; }); },
+        picGet: function (name) { return cl.storage.from('nanum').download(name).then(function (r) { if (r.error) throw r.error; return r.data; }); },
+        picDel: function (names) { return cl.storage.from('nanum').remove(names).then(function (r) { if (r.error) throw r.error; }); },
         usage: function (cb) { cl.rpc('yg_usage').then(function (r) { cb(r.error ? null : r.data); }, function () { cb(null); }); },
         rename: function (id, name) { return cl.rpc('yg_rename', { p_uid: id, p_name: name }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('permission-denied'); ['members', 'groups', 'sgroups'].forEach(function (c) { rerun(c); }); }); },   // 이름 바꾸기 (2026-12-21)
         sgJoin: function (name, on) { return cl.rpc('yg_sg_join', { p_name: name, p_on: !!on }).then(function (r) { if (r.error || r.data !== true) throw r.error || new Error('들어갈 수 없는 방이에요'); rerun('members'); rerun('sgroups'); }); },
@@ -339,6 +347,7 @@
       head: d.head || '', answered: d.answered || 0,   // 기도 공간 말머리 · 응답됐어요 (2026-11-25)
       verse: d.verse || '',                             // 성경읽기 묵상 구절 (2026-11-25)
       vow: safeVow(d.vow),          // 작정 기도 {days, mins, start}
+      album: /^[a-z0-9]{10,40}$/.test(d.album || '') ? d.album : '', pics: d.album ? Math.max(0, Math.min(50, d.pics | 0)) : 0,   // 사진 여러 장 (2027-01-01)
       img: d.img || '', qday: d.qday || '', vid: d.vid || '', week: d.week || '', lead: d.lead || '', items: d.items || [], common: d.common || '',              // 큐티 사진 (약 100KB로 줄인 것) · 큐티한 날
       mine: d.uid === uid, count: rx.length, reacted: rx.indexOf(uid) >= 0,
       comments: (d.comments || []).map(function (c) { return { author: c.author, text: c.text, uid: c.uid, ts: c.ts }; }),
@@ -505,13 +514,55 @@
   };
   YG.myUid = function () { return uid; };
   YG.addPost = function (p) {
-    return need() || A.add(p.scope === 'pastor' ? 'pastorNotes' : 'posts', {
+    return need() || A.add(p.scope === 'pastor' ? 'pastorNotes' : 'posts', Object.assign(p.album ? { album: p.album, pics: p.pics } : {}, {
       uid: uid, author: myName(), cat: p.cat, scope: p.scope === 'pastor' ? 'pastor' : p.scope, group: p.scope === 'group' ? member.group : p.scope === 'sg' ? String(p.sg || '') : '',
       text: p.text, diary: p.diary || '', head: p.head || '', verse: String(p.verse || '').slice(0, 40), vow: p.vow ? { kind: String(p.vow.kind || 'vow'), name: String(p.vow.name || '').slice(0, 20), days: +p.vow.days, mins: +p.vow.mins, start: String(p.vow.start) } : null, img: String(p.img || '').slice(0, 200000), qday: String(p.qday || ''), vid: String(p.vid || '').slice(0, 20), week: String(p.week || ''), lead: String(p.lead || '').slice(0, 20), items: (p.items || []).slice(0, 40).map(function (x) { return { n: String(x.n || '').slice(0, 20), t: String(x.t || '').slice(0, 150) }; }), common: String(p.common || '').slice(0, 200), notice: !!p.notice && isStaff(), reactors: [], comments: [], hidden: false, ts: now(),
-    });
+    }));
   };
   YG.answer = function (p) { return need() || A.update(p._col || 'posts', p.id, { answered: now() }); };   // 내 기도 「응답됐어요」
-  YG.removePost = function (p) { return need() || A.del(p._col || 'posts', p.id); };
+  YG.removePost = function (p) {   // 사진이 있는 글은 글을 지운 뒤 사진도 지움
+    return need() || A.del(p._col || 'posts', p.id).then(function (r) {
+      if (!p.album || !A.picDel) return r;
+      var l = []; for (var i = 1; i <= p.pics; i++) l.push(YG.picName(p, i), YG.picName(p, i, 1));
+      return A.picDel(l).then(function () { return r; }, function (e) { console.warn('[사진]', e); return r; });
+    });
+  };
+  // ---------- 이야기 나눔 사진 ----------
+  YG.picName = function (p, i, small) { return p.uid + '/' + p.album + '/' + (i < 10 ? '0' : '') + i + (small ? 's' : '') + '.jpg'; };
+  YG.canPics = function () { return !!(A && A.picPut); };
+  YG.picMax = function () { return member && ['leader', 'admin', 'pastor'].indexOf(member.role) >= 0 ? 50 : 10; };
+  YG.picUsage = function (cb) { if (A && A.picUsage) A.picUsage(cb); else cb(null); };
+  // 사진 올리기: 세 장씩, 끊기면 한 번 더. 올린 것은 done 에 적어 두어 다시 누르면 남은 것만 올림
+  YG.sendPics = function (album, pics, done, prog) {
+    var bad = need(); if (bad) return bad;
+    return A.picRoom().then(function (r) {
+      if (r.full) { var e = new Error('pic-full'); e.code = 'pic-full'; throw e; }
+      var q = pics.map(function (x, i) { return i; }).filter(function (i) { return !done[i]; }), n = pics.length - q.length, stop = null;
+      function up(i) { var p = { uid: uid, album: album }; return A.picPut(YG.picName(p, i + 1, 1), pics[i].small).then(function () { return A.picPut(YG.picName(p, i + 1), pics[i].big); }); }
+      function work() {
+        if (stop || !q.length) return Promise.resolve();
+        var i = q.shift();
+        return up(i).catch(function () { return new Promise(function (k) { setTimeout(k, 1200); }).then(function () { return up(i); }); })
+          .then(function () { done[i] = 1; n++; prog(n); return work(); }, function (e) { stop = e; });
+      }
+      prog(n);
+      return Promise.all([work(), work(), work()]).then(function () { if (stop) throw stop; });
+    });
+  };
+  YG.cleanPics = function () { if (A && A.picLeft) A.picLeft().then(function (l) { if (l.length) return A.picDel(l); }).catch(function () {}); };   // 올리다 그만둔 사진 지우기
+  // 사진 보기: 한 번 받은 것은 앱을 닫을 때까지 다시 받지 않음. 한꺼번에 6장까지
+  var picUrl = {}, picJob = {}, picQ = [], picN = 0;
+  YG.picHas = function (name) { return picUrl[name] || ''; };
+  YG.pic = function (name) {
+    if (picUrl[name]) return Promise.resolve(picUrl[name]);
+    return picJob[name] = picJob[name] || new Promise(function (ok, no) { picQ.push({ n: name, ok: ok, no: no }); picRun(); });
+  };
+  function picRun() {
+    while (picN < 6 && picQ.length) (function (j) {
+      picN++;
+      A.picGet(j.n).then(function (b) { picUrl[j.n] = URL.createObjectURL(b); j.ok(picUrl[j.n]); }).catch(function (e) { delete picJob[j.n]; j.no(e); }).then(function () { picN--; picRun(); });
+    })(picQ.shift());
+  }
   YG.react = function (p) { return need() || A.update(p._col || 'posts', p.id, { reactors: p.reacted ? A.remove(uid) : A.union(uid) }); };
   YG.comment = function (p, text) { return need() || A.update(p._col || 'posts', p.id, { comments: A.union({ uid: uid, author: myName(), text: text, ts: now() }) }); };
   YG.report = function (p) { return need() || A.update('posts', p.id, { hidden: true }); };
